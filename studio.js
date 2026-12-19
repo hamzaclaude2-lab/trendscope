@@ -119,6 +119,13 @@ async function gImage(prompt){
   return 'data:' + (part.inlineData.mimeType || 'image/png') + ';base64,' + part.inlineData.data;
 }
 
+// ---------- small IndexedDB store so the voice survives a page refresh ----------
+const idb = (() => { let db; const open = () => db || (db = new Promise((res, rej) => { const r = indexedDB.open('trendscope', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('kv', mode), st = t.objectStore('kv'), q = fn(st); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); }); };
+  return {get: k => tx('readonly', st => st.get(k)).catch(() => null), set: (k, v) => tx('readwrite', st => st.put(v, k)).catch(() => null), del: k => tx('readwrite', st => st.delete(k)).catch(() => null)}; })();
+async function saveAudio(){ if (AUDIO) await idb.set('audio', {pcm: AUDIO.pcm, rate: AUDIO.rate, sceneTimes: AUDIO.sceneTimes, created: P.created}); }
+async function restoreAudio(){ const a = await idb.get('audio'); if (a && a.created === P.created && a.pcm) { AUDIO = {pcm: a.pcm, rate: a.rate, sceneTimes: a.sceneTimes}; $('st_audio').src = URL.createObjectURL(wav(a.pcm, a.rate)); renderTimes(); } }
+
 // ---------- project state ----------
 let P = S.get('studio', null) || {};
 let AUDIO = null;      // {pcm Int16Array, rate, sceneTimes:[{start,end}]}
@@ -196,7 +203,7 @@ async function writeAll(){
     if (!out.scenes?.length) throw new Error('Gemini did not return scenes. Press again.');
     out.scenes = out.scenes.map((s, i) => ({n: i + 1, text: String(s.text || '').trim(), prompt: String(s.prompt || '').trim()})).filter(s => s.text);
     P = {...out, refNotes, niche: $('st_niche').value, idea: $('st_idea').value.trim(), ref: $('st_ref').value.trim(), voice: $('st_voice').value, vstyle: $('st_vstyle').value, look: $('st_look').value, sec: +$('st_sec').value, created: Date.now()};
-    saveP(); AUDIO = null; IMAGES = []; renderP(); step(2);
+    saveP(); AUDIO = null; IMAGES = []; idb.del('audio'); renderP(); step(2);
     setSt('Done: ' + P.scenes.length + ' scenes. Check the facts list, then make the voice.', 'g');
   } catch (e) { setSt(e.message, 'b'); }
   b.disabled = false;
@@ -222,7 +229,7 @@ async function makeVoice(){
       t += d + .25; parts.push(new Int16Array(Math.round(.25 * rate)));
     }
     const pcm = new Int16Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; parts.forEach(p => { pcm.set(p, o); o += p.length; });
-    AUDIO = {pcm, rate, sceneTimes: times}; P.sceneTimes = times; P.duration = pcm.length / rate; saveP();
+    AUDIO = {pcm, rate, sceneTimes: times}; P.sceneTimes = times; P.duration = pcm.length / rate; saveP(); saveAudio();
     $('st_audio').src = URL.createObjectURL(wav(pcm, rate)); renderTimes(); renderUpload(); step(3);
     setSt('Voice ready: ' + tc(P.duration) + '. Listen, then make the images.', 'g');
   } catch (e) { setSt(e.message + ' You can also upload your own voice file below.', 'b'); }
@@ -241,7 +248,7 @@ async function uploadVoice(file){
   for (let i = 0; i < ch.length; i++) pcm[i] = Math.max(-1, Math.min(1, ch[i])) * 32767;
   const tot = P.scenes.reduce((s, x) => s + x.text.length, 0), d = ch.length / rate; let t = 0;
   const times = P.scenes.map(x => { const dd = d * x.text.length / tot, r = {start: t, end: t + dd}; t += dd; return r; });
-  AUDIO = {pcm, rate, sceneTimes: times}; P.sceneTimes = times; P.duration = d; saveP();
+  AUDIO = {pcm, rate, sceneTimes: times}; P.sceneTimes = times; P.duration = d; saveP(); saveAudio();
   $('st_audio').src = URL.createObjectURL(file); renderTimes(); renderUpload(); step(3);
   setSt('Your voice is loaded (' + tc(d) + '). Scene times are estimated from the text length.', 'g');
 }
@@ -276,6 +283,15 @@ async function uploadImages(files){
   }
   const have = P.scenes.filter((s, i) => IMAGES[i]).length; step(have === P.scenes.length ? 4 : 3);
   setSt(have + '/' + P.scenes.length + ' images placed. Check the scenes below; to swap one, upload it again named with its number (e.g. 007.png).', have === P.scenes.length ? 'g' : 'w');
+}
+async function filesFromDrop(dt){
+  const out = [], walk = entry => new Promise(res => {
+    if (entry.isFile) entry.file(f => { out.push(f); res(); }, () => res());
+    else if (entry.isDirectory) { const r = entry.createReader(), all = []; const read = () => r.readEntries(async es => { if (!es.length) { for (const x of all) await walk(x); res(); } else { all.push(...es); read(); } }, () => res()); read(); }
+    else res(); });
+  const entries = [...(dt.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (entries.length) { for (const en of entries) await walk(en); return out; }
+  return [...(dt.files || [])];
 }
 function freeSlot(){ for (let k = 0; k < P.scenes.length; k++) if (!IMAGES[k]) return k; return -1; }
 function shrink(file, max = 384){
@@ -430,6 +446,12 @@ function init(){
   $('st_imgBtn').addEventListener('click', () => makeImages(false));
   $('st_imgRetry').addEventListener('click', () => makeImages(true));
   $('st_imgFiles').addEventListener('change', e => uploadImages(e.target.files));
+  $('st_imgDir').addEventListener('change', e => uploadImages(e.target.files));
+  const dz = $('st_drop');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', async e => { e.preventDefault(); dz.classList.remove('over'); uploadImages(await filesFromDrop(e.dataTransfer)); });
+  document.addEventListener('paste', e => { if (!$('v-studio').classList.contains('on')) return; const fs = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type)); if (fs.length) { e.preventDefault(); uploadImages(fs); } });
   $('st_vidBtn').addEventListener('click', buildVideo);
   $('st_zip').addEventListener('click', exportZip);
   $('st_copyAll').addEventListener('click', async e => { try { await navigator.clipboard.writeText(P.scenes.map(s => String(s.n).padStart(3, '0') + '  ' + s.prompt).join('\n\n')); e.target.textContent = 'Copied'; } catch (x) { e.target.textContent = 'Copy failed'; } });
@@ -438,7 +460,7 @@ function init(){
   $('gkTest').addEventListener('click', testGKey);
   ['text','tts','image'].forEach(k => $('gm_' + k).addEventListener('change', () => { const c = S.get('gpick', {}); c[k] = $('gm_' + k).value; S.set('gpick', c); }));
   if (S.get('gkey', '')) $('gkey').value = S.get('gkey', '');
-  fillModelSelects(); renderP();
+  fillModelSelects(); renderP(); restoreAudio();
   const sd = S.get('studio_seed', null); if (sd) { seed(sd); S.set('studio_seed', null); }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
