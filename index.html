@@ -61,6 +61,7 @@ main{padding:22px 26px;max-width:1320px;width:100%}
   </div>
   <nav>
     <button data-v="ideas" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg><span>Find ideas</span></button>
+    <button data-v="studio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3z"/></svg><span>Studio</span></button>
     <button data-v="hunt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>Discover</span></button>
     <button data-v="themes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg><span>Themes</span></button>
     <button data-v="verify"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>Verify</span></button>
@@ -119,6 +120,73 @@ main{padding:22px 26px;max-width:1320px;width:100%}
     <div id="istatus" style="margin-top:10px;font-size:14px"></div>
   </div>
   <div class="ideas" id="ideas"></div>
+</section>
+
+<style>
+.stgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.stgrid select,.stgrid input,#st_idea,#st_ref,#st_look,#st_vstyle{width:100%}
+#st_idea{font-size:17px;padding:11px 13px}
+.bigrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+@media(max-width:900px){.bigrow{grid-template-columns:minmax(0,1fr)}}
+.stepsbar{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;margin:12px 0}
+.stepsbar span{background:var(--soft);border-radius:99px;padding:4px 11px;color:var(--mute)}
+.stepsbar span.on{background:var(--bluebg);color:var(--blue);font-weight:800}
+.stepsbar span.done{background:var(--goodbg);color:var(--good);font-weight:700}
+.actions4{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.act h3{font-size:16px;margin-bottom:6px}
+.act p{margin:0 0 10px;font-size:13px;color:var(--mute)}
+.act .row{gap:6px}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px}
+.res ul{margin:6px 0 0;padding-inline-start:18px;font-size:14px}
+.res li.best{font-weight:800;color:var(--good)}
+.scenes{display:grid;gap:8px;margin-top:10px;max-height:70vh;overflow:auto;padding-right:4px}
+.scene{display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+.scene p{margin:2px 0 6px;font-size:15px}
+.simg{aspect-ratio:16/9;background:var(--soft);border-radius:8px;display:grid;place-items:center;overflow:hidden;color:var(--mute);font-weight:800}
+.simg img{width:100%;height:100%;object-fit:cover}
+.sprompt{font-size:12px;color:var(--mute);background:var(--soft);border-radius:8px;padding:6px 8px;margin-bottom:6px}
+.prog{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;width:0;background:var(--good)}
+textarea.out{width:100%;min-height:240px;font:13px/1.5 ui-monospace,Consolas,monospace}
+</style>
+<section class="view" id="v-studio">
+  <div class="head"><h1>Studio: from idea to finished video</h1><p>Gemini writes the title, hook, script and one image prompt per scene, following the playbook of your niche and the structure of your reference video. Then it records the voice, makes the images, and builds the video with zoom and captions. Each step also has a free manual way.</p></div>
+  <div class="card">
+    <div class="bigrow"><div><label for="st_idea">Idea or angle</label><input id="st_idea" placeholder="e.g. The costliest natural disaster in history: Japan 2011"></div><div><label for="st_niche">Niche playbook</label><select id="st_niche"></select></div></div>
+    <div class="bigrow"><div><label for="st_ref">Reference video link (Gemini watches it and copies the structure, never the words)</label><input id="st_ref" placeholder="https://www.youtube.com/watch?v=..."><div id="st_refinfo" class="mute" style="font-size:12px;margin-top:3px"></div></div>
+      <div><label style="margin-bottom:8px">&nbsp;</label><label class="chk" style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="st_useRef" checked style="width:auto"> Analyze the reference first</label></div></div>
+    <div class="stgrid">
+      <div><label for="st_len">Length</label><select id="st_len"><option value="3">3 min</option><option value="5">5 min</option><option value="8" selected>8 min</option><option value="10">10 min</option><option value="12">12 min</option></select></div>
+      <div><label for="st_sec">Seconds per image</label><select id="st_sec"><option value="3">3 s</option><option value="4" selected>4 s</option><option value="6">6 s</option><option value="8">8 s</option></select></div>
+      <div><label for="st_lang">Language</label><select id="st_lang"><option>English</option><option>Arabic (Modern Standard)</option><option>French</option><option>Spanish</option></select></div>
+      <div><label for="st_voice">Voice</label><select id="st_voice"></select></div>
+      <div><label for="st_res">Video size</label><select id="st_res"><option value="1280x720" selected>1280×720 (faster)</option><option value="1920x1080">1920×1080</option></select></div>
+    </div>
+    <div class="bigrow" style="margin-top:10px"><div><label for="st_look">Image style (added to every image prompt)</label><input id="st_look"></div><div><label for="st_vstyle">Voice tone</label><input id="st_vstyle"></div></div>
+    <div class="stepsbar" id="st_steps"><span>1 Watch reference</span><span>2 Write</span><span>3 Voice</span><span>4 Images</span><span>5 Video</span><span>6 Done</span></div>
+    <div class="row"><button class="go" id="st_write" type="button" style="font-size:16px;padding:11px 18px">1 · Write everything</button><span id="st_status" style="font-size:14px"></span></div>
+    <div class="actions4">
+      <div class="card act"><h3>2 · Voice</h3><p>Gemini reads the script with your voice. Or upload a voice you made in AI Studio.</p><div class="row"><button class="pri" id="st_voiceBtn" type="button">Make voice</button><label class="sm" style="margin:0"><input type="file" id="st_voiceFile" accept="audio/*" style="width:auto;font-size:13px;padding:4px"></label></div><audio id="st_audio" controls style="width:100%;margin-top:8px"></audio></div>
+      <div class="card act"><h3>3 · Images</h3><p>Gemini makes one image per scene. Or copy the prompts into Flow and upload the images named 001, 002…</p><div class="row"><button class="pri" id="st_imgBtn" type="button">Make images</button><button class="sm" id="st_imgRetry" type="button">Retry missing</button><button class="sm" id="st_copyAll" type="button">Copy all prompts</button></div><input type="file" id="st_imgFiles" accept="image/*" multiple style="width:100%;margin-top:8px;font-size:13px"></div>
+      <div class="card act"><h3>4 · Video</h3><p>Zoom and pan on every image, timed to the voice, with captions. Records in real time: keep the tab open.</p><label class="chk" style="display:flex;gap:6px;align-items:center;color:var(--ink);margin-bottom:8px"><input type="checkbox" id="st_caps" checked style="width:auto"> Captions</label><button class="pri" id="st_vidBtn" type="button">Build video</button><div class="prog"><i id="st_prog"></i></div></div>
+      <div class="card act"><h3>5 · Download</h3><p>One folder: video, voice, numbered images, script, subtitles, image and voice prompts, title, description, tags, chapters.</p><button class="go" id="st_zip" type="button">Download folder (ZIP)</button></div>
+    </div>
+    <canvas id="st_canvas" style="width:100%;max-width:640px;margin-top:12px;border-radius:10px;background:#000;display:block"></canvas>
+    <div id="st_outbox" hidden style="margin-top:10px"><video id="st_out" controls style="width:100%;max-width:640px;border-radius:10px"></video></div>
+  </div>
+  <div id="st_result" hidden>
+    <div class="res">
+      <div class="card"><h3 style="font-size:16px">Titles</h3><ul id="st_titles"></ul></div>
+      <div class="card"><h3 style="font-size:16px">Hooks (first line)</h3><ul id="st_hooks"></ul></div>
+      <div class="card"><h3 style="font-size:16px">Facts to double-check before publishing</h3><ul id="st_facts"></ul></div>
+      <div class="card"><h3 style="font-size:16px">Recurring characters</h3><ul id="st_chars"></ul></div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3 style="font-size:16px">Scenes: narration and image prompt</h3><div class="scenes" id="st_scenes"></div></div>
+    <div class="res">
+      <div class="card"><h3 style="font-size:16px">Upload pack</h3><textarea class="out" id="st_upload" readonly></textarea></div>
+      <div class="card"><h3 style="font-size:16px">Voice prompt (for AI Studio if you record by hand)</h3><textarea class="out" id="st_vp" readonly></textarea></div>
+    </div>
+  </div>
 </section>
 
 <style>
@@ -281,6 +349,14 @@ tr:hover td{background:#fafbfc}
       </ul>
       <div class="row" style="margin-top:12px"><button class="sm" id="clearCache" type="button">Clear cache</button><button class="sm" id="clearSeen" type="button">Forget seen channels</button><button class="sm" id="resetQ" type="button">Reset quota counter</button></div>
     </div>
+    <div class="card">
+      <h2 style="font-size:20px;margin-bottom:12px">Gemini key (for Studio)</h2>
+      <label for="gkey">From Google AI Studio. Stays in this browser only.</label>
+      <input id="gkey" type="password" autocomplete="off" placeholder="AIza...">
+      <div class="row" style="margin-top:10px"><button class="pri" id="gkSave" type="button">Save key</button><button id="gkTest" type="button">Test key</button><span id="gkMsg"></span></div>
+      <div class="grid" style="margin-top:12px"><div><label for="gm_text">Writing model</label><select id="gm_text"></select></div><div><label for="gm_tts">Voice model</label><select id="gm_tts"></select></div><div><label for="gm_image">Image model</label><select id="gm_image"></select></div></div>
+      <p class="mute" style="font-size:13px;margin:10px 0 0">Writing is free within Google's free-tier limits. Voice and images may need billing on some accounts; when they stop, Studio tells you and you use the free manual way (AI Studio voice, Flow images).</p>
+    </div>
     <div class="card rtl">
       <h2 style="font-size:19px;margin-bottom:8px">كيفاش تعمل المفتاح (5 دقايق، بلاش)</h2>
       <ol>
@@ -289,7 +365,8 @@ tr:hover td{background:#fafbfc}
         <li>Credentials ← Create credentials ← API key، وحدّدو على YouTube Data API v3 برك.</li>
         <li>انسخو وحطّو في الخانة، Save key، من بعد Test key.</li>
       </ol>
-      <p class="mute">كل واحد يستعمل الأداة يعمل مفتاحو وحدو. ما تعطي مفتاحك لحتى حد.</p>
+      <h3 style="font-size:17px;margin:14px 0 4px">مفتاح Gemini (للـ Studio)</h3><ol><li>ادخل لـ <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</li><li>اضغط Create API key واختار نفس الـ projet.</li><li>انسخو وحطّو في خانة Gemini key، Save key، من بعد Test key.</li></ol>
+      <p class="mute">كل واحد يستعمل الأداة يعمل مفاتيحو وحدو. ما تعطي مفاتيحك لحتى حد.</p>
     </div>
   </div>
 </section>
@@ -671,17 +748,19 @@ async function findIdeas(niche){
   } catch (e) { setStatus(e.message, 'b', 'istatus'); }
   btn.disabled = false;
 }
+let SHOWN = [], NICHE = '';
+function playbookFor(n){ n = (n || '').toLowerCase(); return /disaster|tsunami|earthquake|crash|tragedy|mountain|volcano|storm/.test(n) ? 'Disaster documentary' : /surviv|cozy|bunker|zombie/.test(n) ? 'Survival story (animated)' : /scam|fraud|ponzi|con /.test(n) ? 'Fraud explained' : /money|tax|social security|medicare|credit|retire/.test(n) ? 'Money explained' : /legend|folklore|horror|jinn|ghost|myth/.test(n) ? 'Folklore & horror' : 'Custom'; }
 const ORDER = {open: 0, some: 1, crowded: 2, none: 3, owned: 4};
 function ideaRank(x){ return ORDER[x.d.v] * 1000 - (x.d.refs[0]?.score || x.best?.score || 0) - x.nCh * 5; }
 function renderIdeas(ideas, niche, final){
-  const list = [...ideas].sort((a, b) => ideaRank(a) - ideaRank(b));
+  const list = [...ideas].sort((a, b) => ideaRank(a) - ideaRank(b)); SHOWN = list; NICHE = niche;
   $('ideas').innerHTML = list.map((x, i) => {
     const [vt, vc] = VERD[x.d.v], ref = x.d.refs[0] || x.best, cls = x.d.v === 'open' ? 'open' : x.d.v === 'owned' || x.d.v === 'none' ? 'no' : 'maybe';
     return '<div class="card idea ' + cls + '"><div class="rank">' + (i+1) + '</div><div><span class="pill ' + vc + '">' + esc(vt) + '</span>' + (x.from === 'theme' ? ' <span class="pill bl">Repeats across ' + x.nCh + ' channels</span>' : '') +
       '<h3>' + esc(x.k) + '</h3><p style="margin:0">' + esc(x.d.why) + '</p>' +
       '<div class="facts"><span><b>' + x.d.refs.length + '</b> references</span><span><b>' + x.d.n100.length + '</b> videos at 100K+</span><span><b>' + x.d.n10.length + '</b> at 10K+</span><span><b>' + x.d.r.length + '</b> on the topic in 30 days</span></div>' +
       '<div class="kwbox">Search keyword: <b>' + esc(x.k) + '</b></div>' +
-      '<div class="row" style="margin-top:10px"><button class="sm go" type="button" data-verify="' + esc(x.k) + '">See full check</button><a class="sm" style="font-size:13px;font-weight:700;color:var(--blue)" href="' + trendsUrl(x.k, true) + '" target="_blank" rel="noopener">Google Trends</a></div></div>' +
+      '<div class="row" style="margin-top:10px"><button class="sm pri" type="button" data-make="' + i + '">Make this video</button><button class="sm go" type="button" data-verify="' + esc(x.k) + '">See full check</button><a class="sm" style="font-size:13px;font-weight:700;color:var(--blue)" href="' + trendsUrl(x.k, true) + '" target="_blank" rel="noopener">Google Trends</a></div></div>' +
       (ref ? '<div class="ref"><img loading="lazy" src="' + esc(ref.thumb) + '" alt=""><div class="mute" style="font-size:12px;font-weight:700">REFERENCE</div><a href="https://www.youtube.com/watch?v=' + esc(ref.id) + '" target="_blank" rel="noopener">' + esc(ref.title) + '</a><div class="ch">' + esc(ref.ch) + ' · ' + fmt(ref.views) + ' views · ' + fmt(ref.subs) + ' subs · channel ' + chAge(ref.chAgeM) + '</div></div>' : '<div></div>') + '</div>';
   }).join('') + (final || !ideas.length ? '' : '<p class="mute">Verifying the next angle…</p>');
 }
@@ -762,6 +841,8 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.verify) verify(b.dataset.verify);
   if (b.dataset.idea) findIdeas(b.dataset.idea);
+  if (b.dataset.make != null) { const x = SHOWN[+b.dataset.make], ref = x.d.refs[0] || x.best;
+    window.tsStudioSeed?.({niche: playbookFor(NICHE + ' ' + x.k), idea: ref ? ref.title : x.k, ref: ref ? 'https://www.youtube.com/watch?v=' + ref.id : '', refTitle: ref ? ref.title + ' · ' + fmt(ref.views) + ' views · ' + fmt(ref.subs) + ' subs' : ''}); go('studio'); }
   if (b.dataset.pack) { $('kw').value = PACKS[b.dataset.pack].join('\n'); store.set('o_kw', $('kw').value); showCost(); }
   if (b.dataset.unwatch) { store.set('watch', store.get('watch', []).filter(w => w.id !== b.dataset.unwatch)); renderWatch(); }
   if (b.dataset.add) { $('kw').value = ($('kw').value.trim() + '\n' + b.dataset.add).trim(); b.remove(); store.set('o_kw', $('kw').value); showCost(); }
@@ -794,5 +875,7 @@ quota(); showCost(); dCost(); iCost(); render(); renderThemes();
 if (!store.get('key', '')) go('settings');
 }
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="studio.js?v=1"></script>
 </body>
 </html>
