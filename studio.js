@@ -261,16 +261,51 @@ async function makeImages(onlyMissing){
   b.disabled = false; step(4);
   setSt(fails ? fails + ' image(s) failed. Press "Retry missing" or upload them by hand.' : 'All images ready. Build the video.', fails ? 'w' : 'g');
 }
-function uploadImages(files){
+async function uploadImages(files){
   if (!P.scenes) { setSt('Write the script first.', 'b'); return; }
   const all = [...files].filter(f => /^image\//.test(f.type));
-  // Named 001, 002…: use the number. Otherwise (e.g. Flow's own file names): use the order they were downloaded.
+  if (!all.length) return;
+  // Files named 001, 002… go straight to that scene.
   const num = f => { const m = f.name.match(/^(\d{1,3})(?!\d)/) || f.name.match(/(?:^|[^\d])(\d{1,3})\.(?:png|jpe?g|webp)$/i); return m ? +m[1] : NaN; };
-  const named = all.filter(f => num(f) >= 1 && num(f) <= P.scenes.length), byTime = all.filter(f => !named.includes(f)).sort((a, b) => a.lastModified - b.lastModified);
+  const named = all.filter(f => /^\d{1,3}[^\d]/.test(f.name) && num(f) >= 1 && num(f) <= P.scenes.length), rest = all.filter(f => !named.includes(f));
   named.forEach(f => { const idx = num(f) - 1; IMAGES[idx] = URL.createObjectURL(f); paintThumb(idx); });
-  byTime.forEach(f => { let idx = IMAGES.findIndex((x, k) => !x && k < P.scenes.length); if (idx < 0) { for (idx = 0; idx < P.scenes.length && IMAGES[idx]; idx++); } if (idx >= P.scenes.length) return; IMAGES[idx] = URL.createObjectURL(f); paintThumb(idx); });
+  if (rest.length) {
+    let placed = false;
+    if (S.get('gkey', '')) { try { await autoMatch(rest); placed = true; } catch (e) { setSt('Auto-placing failed (' + e.message + '). Placing in download order instead.', 'w'); await sleep(1500); } }
+    if (!placed) rest.sort((a, b) => a.lastModified - b.lastModified).forEach(f => { const idx = freeSlot(); if (idx < 0) return; IMAGES[idx] = URL.createObjectURL(f); paintThumb(idx); });
+  }
   const have = P.scenes.filter((s, i) => IMAGES[i]).length; step(have === P.scenes.length ? 4 : 3);
-  setSt(have + '/' + P.scenes.length + ' images loaded. Files named 001, 002… go to that scene; other names are placed in the order you downloaded them.', have === P.scenes.length ? 'g' : 'w');
+  setSt(have + '/' + P.scenes.length + ' images placed. Check the scenes below; to swap one, upload it again named with its number (e.g. 007.png).', have === P.scenes.length ? 'g' : 'w');
+}
+function freeSlot(){ for (let k = 0; k < P.scenes.length; k++) if (!IMAGES[k]) return k; return -1; }
+function shrink(file, max = 384){
+  return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const r = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res({url: u, b64: c.toDataURL('image/jpeg', .7).split(',')[1]}); };
+    im.onerror = rej; im.src = u; });
+}
+function sceneBriefs(){
+  // remove the style words shared by every prompt, keep what each scene shows
+  const ps = P.scenes.map(s => s.prompt); let suf = ps[0] || '';
+  for (const p of ps) { while (suf && !p.endsWith(suf)) suf = suf.slice(suf.indexOf(',') + 1 || suf.length).trimStart(); }
+  return ps.map((p, i) => (i + 1) + ': ' + (suf && suf.length > 20 ? p.slice(0, p.length - suf.length) : p).replace(/[,\s]+$/, '').slice(0, 160));
+}
+async function autoMatch(files){
+  const briefs = sceneBriefs().join('\n'), imgs = [];
+  for (let i = 0; i < files.length; i++) { setSt('Reading image ' + (i + 1) + '/' + files.length + '…'); imgs.push(await shrink(files[i])); }
+  const cands = [];
+  for (let b = 0; b < imgs.length; b += 6) {
+    const batch = imgs.slice(b, b + 6);
+    setSt('Gemini is matching images ' + (b + 1) + '–' + (b + batch.length) + ' of ' + imgs.length + ' to the scenes…');
+    const parts = batch.flatMap((x, k) => [{text: 'IMAGE ' + (k + 1) + ':'}, {inlineData: {mimeType: 'image/jpeg', data: x.b64}}]);
+    const out = await gText('These are the scenes of a video (number: what the image should show):\n' + briefs + '\n\nFor each of the ' + batch.length + ' images above, in order, give the 3 scene numbers it fits best, best first. Return JSON only: {"matches": [[best, second, third], ...]} with exactly ' + batch.length + ' lists.', null, true, parts);
+    const m = out.matches || [];
+    batch.forEach((x, k) => cands.push({url: x.url, c: (m[k] || []).map(Number).filter(n => n >= 1 && n <= P.scenes.length)}));
+  }
+  // give each scene at most one image: first choices first, then second, then third
+  const left = [...cands];
+  for (let r = 0; r < 3; r++) for (const x of [...left]) { const n = x.c[r]; if (n && !IMAGES[n - 1]) { IMAGES[n - 1] = x.url; paintThumb(n - 1); left.splice(left.indexOf(x), 1); } }
+  left.forEach(x => { const idx = freeSlot(); if (idx >= 0) { IMAGES[idx] = x.url; paintThumb(idx); } });
 }
 function paintThumb(i){ const el = document.querySelector('#st_scenes [data-i="' + i + '"] .simg'); if (el) el.innerHTML = '<img src="' + IMAGES[i] + '" alt="">'; }
 
