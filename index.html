@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrendScope</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e1116;--panel:#161b22;--line:#262d38;--ink:#e8ecf1;--mute:#8b96a5;--acc:#ffd84a;--good:#3ddc84;--warn:#ffb020;--bad:#ff5c5c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif}
+a{color:var(--ink)}
+h1,h2,h3{margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:var(--ink);background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+button{cursor:pointer;background:#1f2631;font-weight:700}
+button:hover{border-color:var(--mute)}
+button.pri{background:var(--acc);color:#111;border-color:var(--acc)}
+button.sm{padding:5px 9px;font-size:13px}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.wrap{max-width:1400px;margin:0 auto;padding:0 18px}
+.scroll{overflow-x:auto}
+.mute{color:var(--mute)}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700}
+.g{background:#123d27;color:var(--good)}.w{background:#3d2e0c;color:var(--warn)}.b{background:#3d1515;color:var(--bad)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);background:#0b0e13}
+header .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:14px}
+header h1{font-size:24px;font-weight:800}
+header h1 b{color:var(--acc)}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:transparent}
+nav button.on{background:#1f2631;border-color:var(--acc)}
+#quota{margin-inline-start:auto;font-size:13px}
+#quota .bar{width:160px;height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:4px}
+#quota .bar i{display:block;height:100%;background:var(--acc)}
+</style>
+<header><div class="wrap">
+  <h1>Trend<b>Scope</b></h1>
+  <nav>
+    <button data-v="scan" class="on">Scan</button>
+    <button data-v="topics">Topic check</button>
+    <button data-v="watch">Watchlist</button>
+    <button data-v="settings">Settings</button>
+  </nav>
+  <div id="quota"><span id="qtxt">Quota today: 0 / 10,000</span><div class="bar"><i id="qbar" style="width:0"></i></div></div>
+</div></header>
+
+<style>
+.view{display:none;padding-block:18px}.view.on{display:block}
+.form{display:grid;grid-template-columns:minmax(0,2fr) repeat(auto-fit,minmax(150px,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.form textarea{width:100%;min-height:118px;resize:vertical}
+.form input,.form select{width:100%}
+.kw{grid-row:span 2}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+#status{font-size:14px}
+#sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#sugg button{font-weight:400;font-size:13px;padding:4px 9px}
+</style>
+<main class="wrap">
+<section class="view on" id="v-scan">
+  <div class="form">
+    <div class="kw">
+      <label for="kw">Keywords, one per line (each line = 1 YouTube search = 100 quota)</label>
+      <textarea id="kw" placeholder="survival story animation&#10;zombie apocalypse 30 days"></textarea>
+      <div class="actions" style="margin-top:6px">
+        <button class="sm" id="suggBtn" type="button">Suggest from YouTube autocomplete</button>
+        <span class="mute" style="font-size:12px">free, no quota. Click a suggestion to add it.</span>
+      </div>
+      <div id="sugg"></div>
+    </div>
+    <div><label for="win">Video posted</label>
+      <select id="win"><option value="1">Last 24 hours</option><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></div>
+    <div><label for="dur">Video length</label>
+      <select id="dur"><option value="any">Any</option><option value="short">Under 4 min (Shorts)</option><option value="medium">4 to 20 min</option><option value="long" selected>Over 20 min</option><option value="notshort">Over 4 min (all long-form)</option></select></div>
+    <div><label for="order">Search ranks by</label>
+      <select id="order"><option value="viewCount" selected>View count</option><option value="relevance">Relevance</option><option value="date">Newest</option></select></div>
+    <div><label for="pages">Results per keyword</label>
+      <select id="pages"><option value="1" selected>50 (100 quota)</option><option value="2">100 (200 quota)</option></select></div>
+    <div><label for="region">Region</label>
+      <select id="region"><option value="US" selected>United States</option><option value="GB">United Kingdom</option><option value="CA">Canada</option><option value="AU">Australia</option><option value="">Worldwide</option><option value="FR">France</option><option value="SA">Saudi Arabia</option><option value="EG">Egypt</option><option value="MA">Morocco</option><option value="TN">Tunisia</option></select></div>
+    <div><label for="lang">Language</label>
+      <select id="lang"><option value="en" selected>English</option><option value="ar">Arabic</option><option value="fr">French</option><option value="es">Spanish</option><option value="">Any</option></select></div>
+  </div>
+  <div class="actions">
+    <button class="pri" id="scanBtn" type="button">Scan YouTube</button>
+    <span id="cost" class="mute"></span>
+    <span id="status"></span>
+  </div>
+</section>
+
+<style>
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:18px 0 10px}
+.filters>div{width:140px}
+.filters input,.filters select{width:100%}
+.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--ink)}
+.chk input{width:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{position:sticky;top:0;background:var(--panel);text-align:start;font-size:12px;color:var(--mute);font-weight:700;padding:8px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+th.num,td.num{text-align:end}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+tr:hover td{background:#131820}
+.vid{display:flex;gap:10px;min-width:330px}
+.vid img{width:120px;height:68px;object-fit:cover;border-radius:6px;flex:none;background:#222}
+.vid a{font-weight:700;text-decoration:none}
+.vid a:hover{text-decoration:underline}
+.ch{font-size:13px;color:var(--mute)}
+.ch a{color:var(--mute)}
+.big{font-weight:800;color:var(--acc)}
+.tablebox{background:var(--panel);border:1px solid var(--line);border-radius:12px;max-height:75vh;overflow:auto}
+.sat{margin-top:6px;font-size:12px}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+</style>
+<section class="view on" id="v-results">
+  <div class="filters">
+    <div><label for="fMinViews">Min views</label><input id="fMinViews" type="number" min="0" value="20000"></div>
+    <div><label for="fMaxSubs">Max channel subs</label><input id="fMaxSubs" type="number" min="0" value="50000"></div>
+    <div><label for="fMaxAge">Channel younger than</label>
+      <select id="fMaxAge"><option value="0">Any age</option><option value="3">3 months</option><option value="6" selected>6 months</option><option value="12">1 year</option><option value="24">2 years</option></select></div>
+    <div><label for="fMinOut">Min outlier (views/subs)</label><input id="fMinOut" type="number" min="0" step="0.5" value="3"></div>
+    <div><label for="fText">Search in results</label><input id="fText" type="search" placeholder="title or channel"></div>
+    <label class="chk"><input type="checkbox" id="fHideSeen"> Hide channels seen in earlier scans</label>
+    <span id="count" class="mute"></span>
+    <button class="sm" id="csvBtn" type="button">Export CSV</button>
+    <button class="sm" id="copyBtn" type="button">Copy as text</button>
+  </div>
+  <div class="tablebox scroll">
+    <table id="tbl"><thead><tr>
+      <th data-k="title">Video</th>
+      <th data-k="views" class="num">Views</th>
+      <th data-k="ageH" class="num">Posted</th>
+      <th data-k="vph" class="num">Views/hour</th>
+      <th data-k="subs" class="num">Subs</th>
+      <th data-k="outlier" class="num">Outlier</th>
+      <th data-k="vsAvg" class="num">× channel avg</th>
+      <th data-k="chAgeM" class="num">Channel age</th>
+      <th data-k="durS" class="num">Length</th>
+      <th></th>
+    </tr></thead><tbody id="tbody"><tr><td colspan="10" class="empty">Run a scan. Results stay here until you scan again.</td></tr></tbody></table>
+  </div>
+</section>
+
+<style>
+.topics{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.tc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.tc h3{font-size:18px;margin-bottom:6px}
+.score{font-size:40px;font-weight:800;line-height:1}
+.checks{list-style:none;padding:0;margin:12px 0 0;font-size:14px}
+.checks li{display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.checks li span:first-child{flex:none;width:18px}
+.intro{max-width:780px;margin-bottom:16px}
+.ext{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
+.ext a{font-weight:700}
+.wk{margin-top:8px;font-size:13px}
+.wk svg{display:block;width:100%;height:46px;margin-top:4px}
+.free{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;max-width:780px}
+.free input{flex:1 1 260px}
+</style>
+<section class="view" id="v-topics">
+  <div class="intro">
+    <h2 style="font-size:28px;margin-bottom:6px">Topic check</h2>
+    <p class="mute">Each keyword from your last scan, scored on the 6 checks before we make a video. Check 4 (fits the niche) and check 5 (we can make it) are yours to judge, so a topic can reach 4 of 4 here. Every card also shows outside confirmation for free: Google Trends on YouTube search, and Wikipedia reading interest over 60 days. A Saturation check on a single video (in Scan results) searches its title again over 30 days.</p>
+  </div>
+  <div class="free"><input id="freeKw" type="search" placeholder="Check any topic without quota: e.g. Uncle Nearest"><button id="freeBtn" type="button">Check interest (free)</button></div>
+  <div id="freeOut" style="max-width:780px;margin-bottom:18px"></div>
+  <div class="topics" id="topics"><p class="mute">Run a scan first.</p></div>
+</section>
+
+<section class="view" id="v-watch">
+  <div class="intro">
+    <h2 style="font-size:28px;margin-bottom:6px">Watchlist</h2>
+    <p class="mute">Channels you saved. Refresh to see how their subs and views moved since you saved them (costs 1 quota per 50 channels). Snapshots older than 30 days are deleted automatically, as YouTube's API rules ask.</p>
+    <div class="actions"><button id="wRefresh" class="pri" type="button">Refresh all</button><span id="wStatus" class="mute"></span></div>
+  </div>
+  <div class="tablebox scroll"><table><thead><tr><th>Channel</th><th class="num">Subs now</th><th class="num">Subs change</th><th class="num">Views now</th><th class="num">Views change</th><th class="num">Videos</th><th class="num">Saved</th><th></th></tr></thead><tbody id="wbody"></tbody></table></div>
+</section>
+
+<style>
+.set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:800px){.set{grid-template-columns:minmax(0,1fr)}.form{grid-template-columns:minmax(0,1fr)}.kw{grid-row:auto}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card input{width:100%}
+.rtl{direction:rtl;text-align:right;font-size:16px;line-height:1.8}
+.rtl ol{padding-right:20px;padding-left:0}
+</style>
+<section class="view" id="v-settings">
+  <div class="set">
+    <div class="card">
+      <h2 style="font-size:22px;margin-bottom:12px">YouTube API key</h2>
+      <label for="key">Your key stays in this browser only. It is sent to Google and nowhere else.</label>
+      <input id="key" type="password" autocomplete="off" placeholder="AIza...">
+      <div class="actions"><button class="pri" id="saveKey" type="button">Save key</button><button id="testKey" type="button">Test key (1 quota)</button><span id="keyMsg"></span></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <h3 style="margin-bottom:8px">Data</h3>
+      <div class="actions"><button id="clearSeen" type="button">Forget seen channels</button><button id="resetQ" type="button">Reset quota counter</button></div>
+      <p class="mute" style="font-size:13px">Quota: Google gives every key 10,000 units a day, reset at midnight Pacific time (9:00 in Tunisia). One keyword search costs 100. The counter here is an estimate of what this tool used.</p>
+    </div>
+    <div class="card rtl">
+      <h2 style="font-size:22px;margin-bottom:8px">كيفاش تعمل المفتاح (5 دقايق، بلاش)</h2>
+      <ol>
+        <li>ادخل لـ <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">console.cloud.google.com</a> بحساب Google متاعك.</li>
+        <li>الفوق: اختار projet، من بعد <b>New project</b>، سمّيه TrendScope، و Create.</li>
+        <li>ادخل لـ <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> واضغط <b>Enable</b>.</li>
+        <li>من <b>APIs &amp; Services</b>، ادخل لـ <b>Credentials</b>، من بعد <b>Create credentials</b>، من بعد <b>API key</b>.</li>
+        <li>انسخ المفتاح وحطّو في الخانة على اليسار، واضغط Save key، من بعد Test key.</li>
+      </ol>
+      <p class="mute">ما تعطي المفتاح لحتى حد. كل واحد يستعمل الأداة يعمل مفتاحو وحدو، وهكا ما تطيحش.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);margin-top:30px;padding:16px 0;font-size:12px;color:var(--mute)}
+</style>
+<footer><div class="wrap">Data from the YouTube Data API v3. Uses YouTube API Services: <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const API = 'https://www.googleapis.com/youtube/v3/';
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('ts_' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem('ts_' + k, JSON.stringify(v)); } catch(e){} }
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => n == null || isNaN(n) ? '—' : n >= 1e6 ? (n/1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? (n/1e3).toFixed(n >= 1e4 ? 0 : 1) + 'K' : String(Math.round(n));
+const ago = h => h < 48 ? Math.round(h) + 'h' : Math.round(h/24) + 'd';
+const dur = s => { if (!s) return '—'; const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); };
+const isoDur = d => { const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ''); return m ? (+m[1]||0)*86400 + (+m[2]||0)*3600 + (+m[3]||0)*60 + (+m[4]||0) : 0; };
+const pacificDay = () => new Date().toLocaleDateString('en-CA', {timeZone:'America/Los_Angeles'});
+
+// ---------- quota ----------
+function quota(add){
+  let q = store.get('quota', {day:'', used:0});
+  if (q.day !== pacificDay()) q = {day: pacificDay(), used: 0};
+  if (add) { q.used += add; store.set('quota', q); }
+  $('qtxt').textContent = 'Quota today: ' + q.used.toLocaleString() + ' / 10,000';
+  $('qbar').style.width = Math.min(100, q.used/100) + '%';
+  return q.used;
+}
+
+// ---------- API ----------
+async function yt(path, params, cost){
+  const key = store.get('key', '');
+  if (!key) throw new Error('No API key yet. Open Settings and add your key.');
+  const u = new URL(API + path);
+  Object.entries(params).forEach(([k, v]) => { if (v !== '' && v != null) u.searchParams.set(k, v); });
+  u.searchParams.set('key', key);
+  const r = await fetch(u);
+  quota(cost);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const reason = j.error?.errors?.[0]?.reason || '';
+    if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') throw new Error('Daily quota used up. It resets at 9:00 (Tunisia time).');
+    throw new Error(j.error?.message || ('YouTube API error ' + r.status));
+  }
+  return j;
+}
+async function videosById(ids){
+  const out = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const j = await yt('videos', {part:'snippet,statistics,contentDetails', id: ids.slice(i, i+50).join(','), maxResults: 50}, 1);
+    out.push(...(j.items || []));
+  }
+  return out;
+}
+async function channelsById(ids){
+  const out = {};
+  for (let i = 0; i < ids.length; i += 50) {
+    const j = await yt('channels', {part:'snippet,statistics', id: ids.slice(i, i+50).join(','), maxResults: 50}, 1);
+    (j.items || []).forEach(c => out[c.id] = c);
+  }
+  return out;
+}
+async function searchIds(q, o){
+  const ids = []; let token = '';
+  for (let p = 0; p < o.pages; p++) {
+    const j = await yt('search', {part:'id', type:'video', q, order:o.order, maxResults:50, publishedAfter:o.after,
+      regionCode:o.region, relevanceLanguage:o.lang, videoDuration:(['short','medium','long'].includes(o.dur) ? o.dur : ''), pageToken:token}, 100);
+    (j.items || []).forEach(i => i.id?.videoId && ids.push(i.id.videoId));
+    token = j.nextPageToken; if (!token) break;
+  }
+  return ids;
+}
+
+// ---------- scan ----------
+let rows = store.get('rows', []);
+let topics = store.get('topics', []);
+let sortK = 'outlier', sortDir = -1;
+const now = () => Date.now();
+
+function opts(){
+  const days = +$('win').value;
+  return {days, after: new Date(now() - days*864e5).toISOString(), dur:$('dur').value, order:$('order').value,
+    pages:+$('pages').value, region:$('region').value, lang:$('lang').value};
+}
+function keywords(){ return [...new Set($('kw').value.split('\n').map(s => s.trim()).filter(Boolean))]; }
+function showCost(){ const n = keywords().length * 100 * +$('pages').value; $('cost').textContent = n ? 'This scan costs about ' + (n + 6*keywords().length) + ' quota.' : ''; }
+
+function buildRow(v, c, kw){
+  const views = +v.statistics?.viewCount || 0;
+  const subs = c?.statistics?.hiddenSubscriberCount ? null : +c?.statistics?.subscriberCount || 0;
+  const chViews = +c?.statistics?.viewCount || 0, chVids = +c?.statistics?.videoCount || 0;
+  const avg = chVids ? chViews / chVids : 0;
+  const ageH = Math.max(1, (now() - Date.parse(v.snippet.publishedAt)) / 36e5);
+  const chAgeM = c?.snippet?.publishedAt ? (now() - Date.parse(c.snippet.publishedAt)) / (30.44*864e5) : null;
+  return {id:v.id, kw, title:v.snippet.title, ch:v.snippet.channelTitle, chId:v.snippet.channelId,
+    thumb:v.snippet.thumbnails?.medium?.url || v.snippet.thumbnails?.default?.url || '',
+    views, ageH, vph: views/ageH, subs, outlier: subs ? views/subs : null, vsAvg: avg ? views/avg : null,
+    chAgeM, chVids, durS: isoDur(v.contentDetails?.duration), published: v.snippet.publishedAt};
+}
+
+async function scan(){
+  const kws = keywords(); if (!kws.length) { setStatus('Add at least one keyword.', 'b'); return; }
+  const o = opts(); const btn = $('scanBtn'); btn.disabled = true;
+  const prevSeen = new Set(store.get('seen', []));
+  const all = []; const tps = [];
+  try {
+    for (let i = 0; i < kws.length; i++) {
+      setStatus('Searching "' + kws[i] + '" (' + (i+1) + '/' + kws.length + ')…');
+      const ids = await searchIds(kws[i], o);
+      const vids = await videosById(ids);
+      const chs = await channelsById([...new Set(vids.map(v => v.snippet.channelId))]);
+      let r = vids.map(v => buildRow(v, chs[v.snippet.channelId], kws[i]));
+      if (o.dur === 'notshort') r = r.filter(x => x.durS >= 240);
+      all.push(...r); tps.push(scoreTopic(kws[i], r, o));
+    }
+    const map = new Map(); all.forEach(r => { if (!map.has(r.id)) map.set(r.id, r); });
+    rows = [...map.values()];
+    rows.forEach(r => r.seenBefore = prevSeen.has(r.chId));
+    store.set('seen', [...new Set([...prevSeen, ...rows.map(r => r.chId)])].slice(-5000));
+    topics = tps; store.set('rows', rows); store.set('topics', topics); store.set('lastScan', Date.now());
+    setStatus('Done: ' + rows.length + ' videos from ' + kws.length + ' keyword(s).', 'g');
+    render(); renderTopics();
+  } catch (e) { setStatus(e.message, 'b'); }
+  btn.disabled = false;
+}
+function setStatus(t, cls){ $('status').innerHTML = cls ? '<span class="pill ' + cls + '">' + esc(t) + '</span>' : esc(t); }
+
+// ---------- topic scoring (our 6 checks; 4 measurable) ----------
+function scoreTopic(kw, r, o){
+  const in14 = r.filter(x => x.ageH <= 14*24);
+  const spike = in14.filter(x => x.views >= 100000).sort((a,b) => b.views - a.views);
+  const small = r.filter(x => x.subs != null && x.subs < 30000 && x.views >= 50000).sort((a,b) => b.views - a.views);
+  const big = r.filter(x => x.views >= 100000);
+  const newest = r.filter(x => x.views >= 50000).sort((a,b) => a.ageH - b.ageH)[0];
+  const checks = [
+    {ok: spike.length > 0, t: 'Spike: ' + spike.length + ' video(s) with 100K+ in the last 14 days' + (spike[0] ? ' (top ' + fmt(spike[0].views) + ')' : '')},
+    {ok: small.length > 0, t: 'Small channels win: ' + small.length + ' channel(s) under 30K subs got 50K+' + (small[0] ? ' (best ' + fmt(small[0].views) + ' on ' + fmt(small[0].subs) + ' subs)' : '')},
+    {ok: big.length < 5, warn: big.length >= 5, t: 'Supply: ' + big.length + ' video(s) already at 100K+' + (big.length >= 5 ? '. Crowded: we need a new angle.' : '. Room left.')},
+    {ok: !!newest && newest.ageH <= 7*24, t: 'Window: ' + (newest ? 'newest 50K+ video is ' + ago(newest.ageH) + ' old' : 'no 50K+ video in this window') + (newest && newest.ageH <= 7*24 ? '. Still hot.' : '.')}
+  ];
+  const score = checks.filter(c => c.ok).length;
+  return {kw, score, checks, n: r.length, days: o.days};
+}
+function renderTopics(){
+  if (!topics.length) { $('topics').innerHTML = '<p class="mute">Run a scan first.</p>'; return; }
+  $('topics').innerHTML = topics.map((t, i) => {
+    const cls = t.score >= 4 ? 'g' : t.score === 3 ? 'w' : 'b';
+    const verdict = t.score >= 4 ? 'Go: strong topic' : t.score === 3 ? 'Maybe: find a sharper angle' : 'Skip for now';
+    return '<div class="tc"><h3>' + esc(t.kw) + '</h3><div style="display:flex;align-items:center;gap:12px"><span class="score">' + t.score + '/4</span><span class="pill ' + cls + '">' + verdict + '</span></div>' +
+      '<p class="mute" style="font-size:13px;margin:6px 0 0">' + t.n + ' videos checked, last ' + t.days + ' days</p><ul class="checks">' +
+      t.checks.map(c => '<li><span>' + (c.ok ? '✓' : c.warn ? '!' : '✗') + '</span><span>' + esc(c.t) + '</span></li>').join('') + '</ul>' + extHtml(t.kw, i) + '</div>';
+  }).join('');
+  topics.forEach((t, i) => wiki(t.kw, $('wk' + i)));
+}
+function trendsUrl(kw, yt){ return 'https://trends.google.com/trends/explore?date=today%201-m&geo=' + ($('region').value || '') + (yt ? '&gprop=youtube' : '') + '&q=' + encodeURIComponent(kw); }
+function extHtml(kw, i){
+  return '<div class="ext"><span class="mute">Confirm:</span><a href="' + trendsUrl(kw, true) + '" target="_blank" rel="noopener">Google Trends (YouTube)</a>' +
+    '<a href="' + trendsUrl(kw, false) + '" target="_blank" rel="noopener">Google Trends (web)</a>' +
+    '<a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(kw) + '&sp=CAMSBAgDEAE" target="_blank" rel="noopener">YouTube: this week by views</a></div>' +
+    '<div class="wk" id="wk' + i + '"><span class="mute">Wikipedia interest: loading…</span></div>';
+}
+// ---------- Wikipedia pageviews (free, no key) ----------
+const ymd = d => d.getUTCFullYear() + String(d.getUTCMonth()+1).padStart(2,'0') + String(d.getUTCDate()).padStart(2,'0');
+async function wiki(kw, el, forced){
+  if (!el) return;
+  const lang = ['ar','fr','es'].includes($('lang').value) ? $('lang').value : 'en';
+  try {
+    let title = forced;
+    if (!title) {
+      const s = await (await fetch('https://' + lang + '.wikipedia.org/w/api.php?action=opensearch&limit=1&namespace=0&format=json&origin=*&search=' + encodeURIComponent(kw))).json();
+      title = s[1]?.[0];
+    }
+    if (!title) { el.innerHTML = '<span class="mute">Wikipedia interest: no article found for this topic.</span>'; return; }
+    const end = new Date(Date.now() - 864e5), start = new Date(end - 59*864e5);
+    const r = await fetch('https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/' + lang + '.wikipedia/all-access/user/' + encodeURIComponent(title.replace(/ /g, '_')) + '/daily/' + ymd(start) + '/' + ymd(end));
+    if (!r.ok) throw new Error('no data');
+    const pts = ((await r.json()).items || []).map(x => x.views);
+    if (pts.length < 14) throw new Error('not enough data');
+    const avg = a => a.reduce((s, x) => s + x, 0) / Math.max(1, a.length);
+    const last7 = avg(pts.slice(-7)), before = avg(pts.slice(0, -7)), ratio = before ? last7 / before : 0;
+    const tag = ratio >= 1.5 ? '<span class="pill g">Rising ' + ratio.toFixed(1) + '×</span>' : ratio <= 0.7 ? '<span class="pill b">Falling ' + ratio.toFixed(1) + '×</span>' : '<span class="pill w">Flat ' + ratio.toFixed(1) + '×</span>';
+    const max = Math.max(...pts, 1), w = 300, h = 46;
+    const line = pts.map((v, i) => (i * w / (pts.length - 1)).toFixed(1) + ',' + (h - 2 - v / max * (h - 4)).toFixed(1)).join(' ');
+    el.innerHTML = 'Wikipedia "<a href="https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_')) + '" target="_blank" rel="noopener">' + esc(title) + '</a>": ' +
+      fmt(last7) + '/day last week vs ' + fmt(before) + '/day before ' + tag +
+      '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-label="Daily Wikipedia views, last 60 days"><polyline points="' + line + '" fill="none" stroke="#ffd84a" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>' +
+      '<span class="mute">Last 60 days. Wrong article? <button class="sm" type="button" data-wfix="' + esc(kw) + '">Pick another</button></span>';
+  } catch (e) { el.innerHTML = '<span class="mute">Wikipedia interest: not available for this topic.</span>'; }
+}
+async function freeCheck(){
+  const kw = $('freeKw').value.trim(); if (!kw) return;
+  $('freeOut').innerHTML = '<div class="tc"><h3>' + esc(kw) + '</h3>' + extHtml(kw, 'F') + '</div>';
+  wiki(kw, $('wkF'));
+}
+
+// ---------- saturation check for one video ----------
+const STOP = new Set('the a an of in on to for and or i my you your we our is was are be with at by from this that it how why what who when 1 2 3 vs full story part explained'.split(' '));
+async function saturation(id, btn){
+  const r = rows.find(x => x.id === id); if (!r) return;
+  const words = r.title.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)).slice(0, 5);
+  btn.disabled = true; btn.textContent = 'Checking…';
+  try {
+    const o = opts(); o.after = new Date(now() - 30*864e5).toISOString(); o.pages = 1; o.order = 'viewCount';
+    const ids = await searchIds(words.join(' '), o);
+    const vids = await videosById(ids);
+    const hits = vids.filter(v => v.id !== id);
+    const n100 = hits.filter(v => +v.statistics.viewCount >= 100000).length;
+    const n10 = hits.filter(v => +v.statistics.viewCount >= 10000).length;
+    r.sat = {q: words.join(' '), n100, n10, total: hits.length};
+    store.set('rows', rows); render();
+  } catch (e) { btn.textContent = 'Error'; btn.title = e.message; btn.disabled = false; }
+}
+
+// ---------- results table ----------
+function filtered(){
+  const mv = +$('fMinViews').value || 0, ms = +$('fMaxSubs').value || 0, ma = +$('fMaxAge').value, mo = +$('fMinOut').value || 0;
+  const q = $('fText').value.trim().toLowerCase(), hide = $('fHideSeen').checked;
+  return rows.filter(r => r.views >= mv && (!ms || (r.subs != null && r.subs <= ms)) && (!ma || (r.chAgeM != null && r.chAgeM <= ma)) &&
+    (!mo || (r.outlier != null && r.outlier >= mo)) && (!q || (r.title + ' ' + r.ch).toLowerCase().includes(q)) && (!hide || !r.seenBefore))
+    .sort((a, b) => { const x = a[sortK], y = b[sortK]; if (typeof x === 'string') return sortDir * x.localeCompare(y); return sortDir * ((x ?? -1) - (y ?? -1)); });
+}
+function render(){
+  const list = filtered();
+  $('count').textContent = list.length + ' of ' + rows.length + ' videos shown';
+  if (!list.length) { $('tbody').innerHTML = '<tr><td colspan="10" class="empty">' + (rows.length ? 'No video passes these filters. Loosen them above.' : 'Run a scan. Results stay here until you scan again.') + '</td></tr>'; return; }
+  const watched = new Set(store.get('watch', []).map(w => w.id));
+  $('tbody').innerHTML = list.map(r => {
+    const satHtml = r.sat ? '<div class="sat">' + (r.sat.n100 >= 5 ? '<span class="pill b">Crowded</span>' : r.sat.n100 >= 2 ? '<span class="pill w">Some competition</span>' : '<span class="pill g">Open</span>') +
+      ' ' + r.sat.n100 + ' other videos at 100K+, ' + r.sat.n10 + ' at 10K+ in 30 days for "' + esc(r.sat.q) + '"</div>' : '';
+    return '<tr><td><div class="vid"><img loading="lazy" src="' + esc(r.thumb) + '" alt=""><div><a href="https://www.youtube.com/watch?v=' + esc(r.id) + '" target="_blank" rel="noopener">' + esc(r.title) + '</a>' +
+      '<div class="ch"><a href="https://www.youtube.com/channel/' + esc(r.chId) + '" target="_blank" rel="noopener">' + esc(r.ch) + '</a> · ' + r.chVids + ' videos' + (r.seenBefore ? ' · seen before' : '') + ' · <i>' + esc(r.kw) + '</i></div>' + satHtml + '</div></div></td>' +
+      '<td class="num big">' + fmt(r.views) + '</td><td class="num">' + ago(r.ageH) + '</td><td class="num">' + fmt(r.vph) + '</td><td class="num">' + (r.subs == null ? 'hidden' : fmt(r.subs)) + '</td>' +
+      '<td class="num big">' + (r.outlier == null ? '—' : r.outlier.toFixed(r.outlier < 10 ? 1 : 0) + '×') + '</td><td class="num">' + (r.vsAvg == null ? '—' : r.vsAvg.toFixed(1) + '×') + '</td>' +
+      '<td class="num">' + (r.chAgeM == null ? '—' : r.chAgeM < 1 ? Math.round(r.chAgeM*30) + 'd' : r.chAgeM.toFixed(r.chAgeM < 12 ? 1 : 0) + 'mo') + '</td><td class="num">' + dur(r.durS) + '</td>' +
+      '<td><div style="display:flex;flex-direction:column;gap:5px"><button class="sm" data-sat="' + esc(r.id) + '" title="Search this title again over 30 days: costs 100 quota">Saturation</button>' +
+      '<button class="sm" data-watch="' + esc(r.chId) + '" data-name="' + esc(r.ch) + '"' + (watched.has(r.chId) ? ' disabled' : '') + '>' + (watched.has(r.chId) ? 'Saved' : 'Save channel') + '</button></div></td></tr>';
+  }).join('');
+}
+
+// ---------- watchlist ----------
+function pruneWatch(list){ const cut = now() - 30*864e5; return list.filter(w => w.savedAt >= cut); }
+async function addWatch(id, name, btn){
+  const list = pruneWatch(store.get('watch', []));
+  if (list.some(w => w.id === id)) return;
+  const r = rows.find(x => x.chId === id);
+  list.push({id, name, savedAt: now(), subs0: r?.subs ?? null, views0: null});
+  store.set('watch', list); btn.disabled = true; btn.textContent = 'Saved'; renderWatch();
+}
+function renderWatch(){
+  const list = pruneWatch(store.get('watch', [])); store.set('watch', list);
+  $('wbody').innerHTML = list.length ? list.map(w => {
+    const ds = w.subs != null && w.subs0 != null ? w.subs - w.subs0 : null, dv = w.views != null && w.views0 != null ? w.views - w.views0 : null;
+    return '<tr><td><a href="https://www.youtube.com/channel/' + esc(w.id) + '" target="_blank" rel="noopener">' + esc(w.name) + '</a></td><td class="num">' + fmt(w.subs ?? w.subs0) + '</td>' +
+      '<td class="num">' + (ds == null ? '—' : (ds >= 0 ? '+' : '') + fmt(ds)) + '</td><td class="num">' + fmt(w.views) + '</td><td class="num">' + (dv == null ? '—' : (dv >= 0 ? '+' : '') + fmt(dv)) + '</td>' +
+      '<td class="num">' + fmt(w.vids) + '</td><td class="num">' + new Date(w.savedAt).toLocaleDateString() + '</td><td><button class="sm" data-unwatch="' + esc(w.id) + '">Remove</button></td></tr>';
+  }).join('') : '<tr><td colspan="8" class="empty">No saved channels yet. Use "Save channel" in the scan results.</td></tr>';
+}
+async function refreshWatch(){
+  const list = pruneWatch(store.get('watch', [])); if (!list.length) return;
+  $('wStatus').textContent = 'Refreshing…';
+  try {
+    const chs = await channelsById(list.map(w => w.id));
+    list.forEach(w => { const c = chs[w.id]; if (!c) return; w.subs = c.statistics.hiddenSubscriberCount ? null : +c.statistics.subscriberCount; w.views = +c.statistics.viewCount; w.vids = +c.statistics.videoCount;
+      if (w.views0 == null) w.views0 = w.views; if (w.subs0 == null) w.subs0 = w.subs; });
+    store.set('watch', list); renderWatch(); $('wStatus').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  } catch (e) { $('wStatus').textContent = e.message; }
+}
+
+// ---------- export ----------
+const COLS = [['title','Title'],['ch','Channel'],['views','Views'],['ageH','Hours since posted'],['vph','Views per hour'],['subs','Subs'],['outlier','Views/subs'],['vsAvg','x channel avg'],['chAgeM','Channel age (months)'],['chVids','Channel videos'],['durS','Length (s)'],['kw','Keyword'],['id','Video ID']];
+function csv(){
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  return [COLS.map(c => q(c[1])).join(','), ...filtered().map(r => COLS.map(c => q(typeof r[c[0]] === 'number' ? +r[c[0]].toFixed(2) : r[c[0]])).join(',') + ',' + q('https://youtu.be/' + r.id))].join('\n');
+}
+function downloadCsv(){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv()], {type:'text/csv'}));
+  a.download = 'trendscope-' + new Date().toLocaleDateString('en-CA') + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+async function copyText(btn){
+  try { await navigator.clipboard.writeText(csv()); btn.textContent = 'Copied'; } catch (e) { btn.textContent = 'Copy failed'; }
+  setTimeout(() => btn.textContent = 'Copy as text', 1500);
+}
+
+// ---------- autocomplete suggestions (JSONP, no quota) ----------
+function suggest(){
+  const base = keywords()[0]; if (!base) { $('sugg').textContent = 'Type a keyword first.'; return; }
+  const cb = 'tsSugg' + Date.now();
+  window[cb] = d => { delete window[cb]; s.remove();
+    const have = new Set(keywords()); const list = (d[1] || []).map(x => Array.isArray(x) ? x[0] : x).filter(x => !have.has(x));
+    $('sugg').innerHTML = list.length ? list.map(x => '<button type="button" data-add="' + esc(x) + '">+ ' + esc(x) + '</button>').join('') : '<span class="mute">No suggestions.</span>'; };
+  const s = document.createElement('script');
+  s.src = 'https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&hl=' + ($('lang').value || 'en') + '&q=' + encodeURIComponent(base) + '&callback=' + cb;
+  s.onerror = () => { $('sugg').textContent = 'Suggestions not available right now.'; };
+  document.body.appendChild(s);
+}
+
+// ---------- wiring ----------
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  const v = b.dataset.v;
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v || (v === 'scan' && s.id === 'v-results')));
+  if (v === 'watch') renderWatch();
+}));
+$('scanBtn').addEventListener('click', scan);
+['kw','pages'].forEach(id => $(id).addEventListener('input', showCost));
+['fMinViews','fMaxSubs','fMaxAge','fMinOut','fText','fHideSeen'].forEach(id => $(id).addEventListener('input', () => { render(); store.set('f_' + id, $(id).type === 'checkbox' ? $(id).checked : $(id).value); }));
+['win','dur','order','pages','region','lang','kw'].forEach(id => $(id).addEventListener('change', () => store.set('o_' + id, $(id).value)));
+document.querySelectorAll('th[data-k]').forEach(th => th.addEventListener('click', () => { const k = th.dataset.k; sortDir = sortK === k ? -sortDir : -1; sortK = k; render(); }));
+$('tbody').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.sat) saturation(b.dataset.sat, b); if (b.dataset.watch) addWatch(b.dataset.watch, b.dataset.name, b); });
+$('wbody').addEventListener('click', e => { const id = e.target.closest('button')?.dataset.unwatch; if (!id) return; store.set('watch', store.get('watch', []).filter(w => w.id !== id)); renderWatch(); });
+$('wRefresh').addEventListener('click', refreshWatch);
+$('sugg').addEventListener('click', e => { const x = e.target.closest('button')?.dataset.add; if (!x) return; $('kw').value = ($('kw').value.trim() + '\n' + x).trim(); e.target.remove(); showCost(); store.set('o_kw', $('kw').value); });
+$('suggBtn').addEventListener('click', suggest);
+$('freeBtn').addEventListener('click', freeCheck);
+$('freeKw').addEventListener('keydown', e => { if (e.key === 'Enter') freeCheck(); });
+document.addEventListener('click', async e => {
+  const kw = e.target.closest('button')?.dataset.wfix; if (!kw) return;
+  const box = e.target.closest('.wk'); const lang = ['ar','fr','es'].includes($('lang').value) ? $('lang').value : 'en';
+  try {
+    const s = await (await fetch('https://' + lang + '.wikipedia.org/w/api.php?action=opensearch&limit=6&namespace=0&format=json&origin=*&search=' + encodeURIComponent(kw))).json();
+    box.innerHTML = 'Choose the article: ' + (s[1] || []).map(t => '<button class="sm" type="button" data-wpick="' + esc(t) + '" data-wkw="' + esc(kw) + '">' + esc(t) + '</button>').join(' ');
+  } catch (err) { box.textContent = 'Wikipedia not reachable.'; }
+});
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b?.dataset.wpick) return; wiki(b.dataset.wkw, b.closest('.wk'), b.dataset.wpick); });
+$('csvBtn').addEventListener('click', downloadCsv);
+$('copyBtn').addEventListener('click', e => copyText(e.target));
+$('saveKey').addEventListener('click', () => { store.set('key', $('key').value.trim()); $('keyMsg').innerHTML = '<span class="pill g">Saved</span>'; });
+$('testKey').addEventListener('click', async () => { $('keyMsg').textContent = 'Testing…';
+  try { await yt('videos', {part:'id', id:'dQw4w9WgXcQ'}, 1); $('keyMsg').innerHTML = '<span class="pill g">Key works</span>'; } catch (e) { $('keyMsg').innerHTML = '<span class="pill b">' + esc(e.message) + '</span>'; } });
+$('clearSeen').addEventListener('click', () => { store.set('seen', []); rows.forEach(r => r.seenBefore = false); render(); });
+$('resetQ').addEventListener('click', () => { store.set('quota', {day: pacificDay(), used: 0}); quota(); });
+
+// restore
+['win','dur','order','pages','region','lang','kw'].forEach(id => { const v = store.get('o_' + id, null); if (v != null) $(id).value = v; });
+['fMinViews','fMaxSubs','fMaxAge','fMinOut','fText','fHideSeen'].forEach(id => { const v = store.get('f_' + id, null); if (v != null) { if ($(id).type === 'checkbox') $(id).checked = v; else $(id).value = v; } });
+if (store.get('key', '')) $('key').value = store.get('key', '');
+quota(); showCost(); render(); renderTopics();
+if (!store.get('key', '')) document.querySelector('nav button[data-v="settings"]').click();
+}
+</script>
+</body>
+</html>
