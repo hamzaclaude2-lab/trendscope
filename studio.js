@@ -643,7 +643,7 @@ async function testGKey(){
 // ---------- wiring ----------
 window.tsStudioSeed = d => { seed(d); };
 // Load a ready script (for example a tutorial) without writing it with Gemini: {titles, best_title, scenes:[{text, prompt}], ...}
-window.tsStudioImport = d => { P = {titles: [d.best_title || 'Video'], best_title: d.best_title || 'Video', hooks: [], facts_to_check: [], characters: [], sections: [], tags: [], hashtags: [], thumbnail_text: [], thumbnail_prompts: [], description: '', ...d, scenes: d.scenes.map((x, i) => ({n: i + 1, text: x.text, prompt: x.prompt || '', sfx: x.sfx || 'none'})), niche: d.niche || $('st_niche').value, voice: d.voice || $('st_voice').value, vstyle: d.vstyle || $('st_vstyle').value, look: '', sec: 6, created: Date.now()};
+window.tsStudioImport = d => { if (d.settings) Object.entries(d.settings).forEach(([id, v]) => { const e = $(id); if (!e) return; if (e.type === 'checkbox') e.checked = !!v; else e.value = v; e.dispatchEvent(new Event('change')); }); P = {titles: [d.best_title || 'Video'], best_title: d.best_title || 'Video', hooks: [], facts_to_check: [], characters: [], sections: [], tags: [], hashtags: [], thumbnail_text: [], thumbnail_prompts: [], description: '', ...d, scenes: d.scenes.map((x, i) => ({n: i + 1, text: x.text, prompt: x.prompt || '', sfx: x.sfx || 'none'})), niche: d.niche || $('st_niche').value, voice: d.voice || $('st_voice').value, vstyle: d.vstyle || $('st_vstyle').value, look: '', sec: 6, created: Date.now()};
   if (d.voice) $('st_voice').value = d.voice; if (d.vstyle) $('st_vstyle').value = d.vstyle; saveP(); AUDIO = null; MIXBUF = null; IMAGES = []; THUMBS = [null, null]; idb.del('audio'); renderP(); step(2); setSt('Script loaded: ' + P.scenes.length + ' scenes. Make the voice.', 'g'); };
 function init(){
   $('st_niche').innerHTML = Object.keys(PLAYBOOKS).map(k => '<option>' + esc(k) + '</option>').join('');
@@ -674,6 +674,7 @@ function init(){
   $('st_musicFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; MUSIC = {name: f.name, data: await f.arrayBuffer()}; idb.set('music', MUSIC); $('st_music').value = 'file'; soundForm(true); setSt('Music file ready: ' + f.name + '. It loops under the voice and gets quieter when the narrator speaks.', 'g'); });
   idb.get('music').then(m => { if (m && m.data) MUSIC = m; }).catch(() => {});
   $('st_mixBtn').addEventListener('click', previewMix);
+  $('st_importFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; try { window.tsStudioImport(JSON.parse(await f.text())); } catch (x) { setSt('This file is not a TrendScope script: ' + x.message, 'b'); } e.target.value = ''; });
   $('st_cap').innerHTML = '<option value="auto">Auto (fits niche + reference)</option>' + Object.entries(CAPS).map(([k, c]) => '<option value="' + k + '">' + c.label + '</option>').join('') + '<option value="off">No captions</option>';
   soundForm(false);
   $('st_dlVid').addEventListener('click', () => window.__tsVideo && dlBlob(window.__tsVideo, fileName() + '.' + (P.videoExt || 'mp4')));
