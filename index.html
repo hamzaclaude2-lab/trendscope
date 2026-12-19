@@ -173,7 +173,15 @@ textarea.out{width:100%;min-height:240px;font:13px/1.5 ui-monospace,Consolas,mon
     <div class="actions4">
       <div class="card act"><h3>2 · Voice</h3><p>Gemini reads the script with your voice. Or upload a voice you made in AI Studio.</p><div class="row"><button class="pri" id="st_voiceBtn" type="button">Make voice</button><label class="sm" style="margin:0"><input type="file" id="st_voiceFile" accept="audio/*" style="width:auto;font-size:13px;padding:4px"></label></div><audio id="st_audio" controls style="width:100%;margin-top:8px"></audio></div>
       <div class="card act"><h3>3 · Images</h3><p>Gemini makes one image per scene. Or copy the prompts into Flow and upload the images named 001, 002…</p><div class="row"><button class="pri" id="st_imgBtn" type="button">Make images</button><button class="sm" id="st_imgRetry" type="button">Retry missing</button><button class="sm" id="st_copyAll" type="button">Copy all prompts</button></div><div id="st_drop" class="drop" tabindex="0"><b>Drop your images or the whole folder here</b><span>or press Ctrl+V to paste · any names, any order: Gemini places them</span><div class="row" style="justify-content:center;margin-top:8px"><label class="pick">Choose images<input type="file" id="st_imgFiles" accept="image/*" multiple hidden></label><label class="pick">Choose folder<input type="file" id="st_imgDir" webkitdirectory multiple hidden></label></div></div></div>
-      <div class="card act"><h3>4 · Video</h3><p>Zoom and pan on every image, timed to the voice, with captions. Records in real time: keep the tab open.</p><label class="chk" style="display:flex;gap:6px;align-items:center;color:var(--ink);margin-bottom:8px"><input type="checkbox" id="st_caps" checked style="width:auto"> Captions</label><button class="pri" id="st_vidBtn" type="button">Build video</button><div class="prog"><i id="st_prog"></i></div></div>
+      <div class="card act"><h3>4 · Video</h3><p>Zoom and pan on every image, timed to the voice, with music, sound effects and captions. Records in real time: keep the tab open.</p>
+<div class="snd"><label for="st_music">Music</label><select id="st_music"></select><input type="file" id="st_musicFile" accept="audio/*" hidden>
+<label for="st_mvol">Music volume</label><input type="range" id="st_mvol" min="0" max="50" value="20">
+<label class="chk"><input type="checkbox" id="st_sfx" checked> Sound effects</label>
+<label class="chk"><input type="checkbox" id="st_caps" checked> Captions</label>
+<label class="chk"><input type="checkbox" id="st_auto" checked> Build by itself when ready</label>
+<label class="chk"><input type="checkbox" id="st_autoDl" checked> Download folder when done</label>
+<button class="sm" id="st_mixBtn" type="button">Listen to the sound</button><audio id="st_mixAudio" controls hidden></audio></div>
+<button class="pri" id="st_vidBtn" type="button">Build video</button><div class="prog"><i id="st_prog"></i></div></div>
       <div class="card act"><h3>5 · Download</h3><p>One folder: video, voice, numbered images, script, subtitles, image and voice prompts, title, description, tags, chapters.</p><button class="go" id="st_zip" type="button">Download folder (ZIP)</button></div>
     </div>
     <canvas id="st_canvas" style="width:100%;max-width:640px;margin-top:12px;border-radius:10px;background:#000;display:block"></canvas>
@@ -216,6 +224,7 @@ textarea#kw{width:100%;min-height:110px;resize:vertical}
 .filters input,.filters select{width:100%}
 .chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--ink);margin:0}
 .chk input{width:auto}
+.snd{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}.snd .chk{font-size:13px}.snd input[type=range]{width:100%;padding:0}.snd audio{width:100%;height:34px}.snd label:not(.chk){font-size:12px;color:var(--mute);margin:0}
 .tablebox{background:#fff;border:1px solid var(--line);border-radius:16px;max-height:76vh;overflow:auto}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{position:sticky;top:0;z-index:1;background:#fafbfc;text-align:start;font-size:12px;color:var(--mute);font-weight:700;padding:10px 8px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
@@ -881,6 +890,6 @@ if (!store.get('key', '')) go('settings');
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="studio.js?v=5"></script>
+<script src="studio.js?v=6"></script>
 </body>
 </html>

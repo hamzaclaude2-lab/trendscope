@@ -164,6 +164,8 @@ ${p.rules}
 ${refNotes ? 'REFERENCE VIDEO ANALYSIS (copy its structure, pacing and hook mechanics, never its words):\n' + refNotes + '\n' : ''}
 VISUAL STYLE for every image (repeat these style words inside every image prompt so all images match): ${$('st_look').value}
 
+SOUND DESIGN: for each scene pick "sfx" from: none, whoosh, impact, boom, riser, rumble, water, wind, heartbeat, tick, cash, glitch, sting. impact or boom on shocking numbers and big moments, riser on the reveal scene (it builds up and lands at the start of that scene), whoosh on chapter changes, ambience (water, wind, rumble) when the scene shows it, heartbeat or sting for fear, tick for countdowns, cash for money, glitch for tech. About 1 scene in 3 gets one; never the same effect twice in a row; "none" for the rest. Also pick one "music_mood" for the whole video from: dark_tension, epic_sad, mystery, horror, upbeat, calm_warm.
+
 IMAGE PROMPT RULES: each prompt describes exactly what the narration of that scene talks about, in one rich sentence of 25-45 words: subject, action, setting, time of day, camera angle, lighting, mood, then the style words. Keep recurring characters identical (same age, clothes, hair) by reusing their description from the "characters" list. No text or letters in images, no logos, no real identifiable faces of real people, no gore.
 
 Return JSON only, with this exact shape:
@@ -175,7 +177,8 @@ Return JSON only, with this exact shape:
  "thumbnail_prompts": [2 image prompts for a 16:9 thumbnail: one clear subject, strong contrast, emotion, empty space for text, same style],
  "characters": [{"name": "", "look": "fixed visual description"}],
  "sections": [{"title": "chapter title", "first_scene": 1}],
- "scenes": [{"n": 1, "text": "exact narration for this scene", "prompt": "image prompt"}],
+ "music_mood": "one of the moods",
+ "scenes": [{"n": 1, "text": "exact narration for this scene", "prompt": "image prompt", "sfx": "none"}],
  "description": "YouTube description: 2 strong lines, then 3-4 lines summary, then sources line if real events, no chapters (added later)",
  "tags": [15 search tags],
  "hashtags": [3 hashtags],
@@ -201,9 +204,9 @@ async function writeAll(){
     step(1); setSt('Writing title, hook, script and image prompts…');
     const mp = masterPrompt(refNotes), out = await gText(mp.user, mp.sys, true);
     if (!out.scenes?.length) throw new Error('Gemini did not return scenes. Press again.');
-    out.scenes = out.scenes.map((s, i) => ({n: i + 1, text: String(s.text || '').trim(), prompt: String(s.prompt || '').trim()})).filter(s => s.text);
+    out.scenes = out.scenes.map((s, i) => ({n: i + 1, text: String(s.text || '').trim(), prompt: String(s.prompt || '').trim(), sfx: String(s.sfx || '').toLowerCase().trim()})).filter(s => s.text);
     P = {...out, refNotes, niche: $('st_niche').value, idea: $('st_idea').value.trim(), ref: $('st_ref').value.trim(), voice: $('st_voice').value, vstyle: $('st_vstyle').value, look: $('st_look').value, sec: +$('st_sec').value, created: Date.now()};
-    saveP(); AUDIO = null; IMAGES = []; idb.del('audio'); renderP(); step(2);
+    saveP(); AUDIO = null; MIXBUF = null; IMAGES = []; idb.del('audio'); renderP(); step(2);
     setSt('Done: ' + P.scenes.length + ' scenes. Check the facts list, then make the voice.', 'g');
   } catch (e) { setSt(e.message, 'b'); }
   b.disabled = false;
@@ -231,7 +234,7 @@ async function makeVoice(){
     const pcm = new Int16Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; parts.forEach(p => { pcm.set(p, o); o += p.length; });
     AUDIO = {pcm, rate, sceneTimes: times}; P.sceneTimes = times; P.duration = pcm.length / rate; saveP(); saveAudio();
     $('st_audio').src = URL.createObjectURL(wav(pcm, rate)); renderTimes(); renderUpload(); step(3);
-    setSt('Voice ready: ' + tc(P.duration) + '. Listen, then make the images.', 'g');
+    MIXBUF = null; setSt('Voice ready: ' + tc(P.duration) + '. Listen, then make the images.', 'g'); maybeAuto();
   } catch (e) { setSt(e.message + ' You can also upload your own voice file below.', 'b'); }
   b.disabled = false;
 }
@@ -283,6 +286,7 @@ async function uploadImages(files){
   }
   const have = P.scenes.filter((s, i) => IMAGES[i]).length; step(have === P.scenes.length ? 4 : 3);
   setSt(have + '/' + P.scenes.length + ' images placed. Check the scenes below; to swap one, upload it again named with its number (e.g. 007.png).', have === P.scenes.length ? 'g' : 'w');
+  if (have === P.scenes.length && $('st_auto').checked) { if (AUDIO) { await sleep(1500); maybeAuto(); } else setSt('All ' + have + ' images placed. Make the voice: the video then builds by itself.', 'g'); }
 }
 async function filesFromDrop(dt){
   const out = [], walk = entry => new Promise(res => {
@@ -325,6 +329,124 @@ async function autoMatch(files){
 }
 function paintThumb(i){ const el = document.querySelector('#st_scenes [data-i="' + i + '"] .simg'); if (el) el.innerHTML = '<img src="' + IMAGES[i] + '" alt="">'; }
 
+// ---------- sound: music bed + sound effects, made in the browser (no files, no copyright claims) ----------
+const MOODS = {
+  dark_tension: {label: 'Dark tension', root: 45, prog: [[0,3,7],[-4,0,3],[-7,-4,0],[-5,-2,2]], bar: 8, cut: 700, pulse: 60, bells: 0},
+  epic_sad:     {label: 'Epic & sad', root: 50, prog: [[0,3,7],[-4,0,3],[3,7,10],[-2,2,5]], bar: 6, cut: 1400, pulse: 0, bells: .3},
+  mystery:      {label: 'Mystery', root: 52, prog: [[0,3,7],[1,5,8],[0,3,7],[-2,1,5]], bar: 8, cut: 900, pulse: 0, bells: .5},
+  horror:       {label: 'Horror', root: 40, prog: [[0,1,6],[0,3,6],[-1,0,6],[0,1,7]], bar: 10, cut: 500, pulse: 45, bells: .2},
+  upbeat:       {label: 'Upbeat & light', root: 48, prog: [[0,4,7],[7,11,14],[9,12,16],[5,9,12]], bar: 4, cut: 2200, pulse: 100, bells: 1},
+  calm_warm:    {label: 'Calm & warm', root: 53, prog: [[0,4,7],[-3,0,4],[5,9,12],[7,11,14]], bar: 6, cut: 1600, pulse: 0, bells: .6}
+};
+const NICHE_MOOD = {'Disaster documentary': 'dark_tension', 'Survival story (animated)': 'epic_sad', 'Fraud explained': 'mystery', 'Money explained': 'calm_warm', 'Folklore & horror': 'horror', 'Custom': 'mystery'};
+const SFX = ['whoosh','impact','boom','riser','rumble','water','wind','heartbeat','tick','cash','glitch','sting'];
+let MUSIC = null, MIXBUF = null;   // MUSIC = {name, data ArrayBuffer} from the user's own file
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function noiseBuf(c){ if (c._nb) return c._nb; const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0), r = rng(7); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; return c._nb = b; }
+function noise(c, t, dur){ const n = c.createBufferSource(); n.buffer = noiseBuf(c); n.loop = true; n.start(Math.max(0, t), (t * 7.3) % 1.5); n.stop(Math.max(0, t) + dur); return n; }
+function osc(c, type, f, t, dur){ const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, Math.max(0, t)); o.start(Math.max(0, t)); o.stop(Math.max(0, t) + dur); return o; }
+function env(c, t, a, hold, r, peak){ const g = c.createGain(); t = Math.max(0, t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(.0001, t + a + hold + r); return g; }
+function filt(c, type, f, q){ const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; return b; }
+const FX = {
+  whoosh(c, o, t){ t -= .4; const n = noise(c, t, 1), bp = filt(c, 'bandpass', 250, 1.2); bp.frequency.setValueAtTime(250, Math.max(0, t)); bp.frequency.exponentialRampToValueAtTime(2800, t + .45); bp.frequency.exponentialRampToValueAtTime(500, t + .95); n.connect(bp).connect(env(c, t, .35, 0, .55, .9)).connect(o); },
+  impact(c, o, t){ const s = osc(c, 'sine', 120, t, 1.4); s.frequency.exponentialRampToValueAtTime(38, t + .6); s.connect(env(c, t, .005, 0, 1.2, .9)).connect(o); noise(c, t, .7).connect(filt(c, 'lowpass', 1400)).connect(env(c, t, .002, 0, .4, .7)).connect(o); },
+  boom(c, o, t){ const s = osc(c, 'sine', 75, t, 3); s.frequency.exponentialRampToValueAtTime(26, t + 1.6); s.connect(env(c, t, .01, .1, 2.2, 1)).connect(o); noise(c, t, 2).connect(filt(c, 'lowpass', 300)).connect(env(c, t, .01, 0, 1.6, .8)).connect(o); },
+  riser(c, o, t){ const t0 = t - 1.7, s = osc(c, 'sawtooth', 160, t0, 1.75), lp = filt(c, 'lowpass', 2500); s.frequency.exponentialRampToValueAtTime(1300, t); const g = c.createGain(); g.gain.setValueAtTime(0, Math.max(0, t0)); g.gain.linearRampToValueAtTime(.12, t); g.gain.linearRampToValueAtTime(0, t + .04); s.connect(lp).connect(g).connect(o);
+    const n = noise(c, t0, 1.75), hp = filt(c, 'highpass', 400); hp.frequency.setValueAtTime(400, Math.max(0, t0)); hp.frequency.exponentialRampToValueAtTime(6000, t); const g2 = c.createGain(); g2.gain.setValueAtTime(0, Math.max(0, t0)); g2.gain.linearRampToValueAtTime(.35, t); g2.gain.linearRampToValueAtTime(0, t + .04); n.connect(hp).connect(g2).connect(o); FX.impact(c, o, t); },
+  rumble(c, o, t, len){ const d = Math.min(4, Math.max(2, len)), n = noise(c, t, d + 1), g = env(c, t, .5, d - 1.2, 1, 1.1), tr = c.createGain(), l = osc(c, 'sine', 7, t, d + 1), lg = c.createGain(); lg.gain.value = .35; tr.gain.value = .65; l.connect(lg).connect(tr.gain); n.connect(filt(c, 'lowpass', 110, .7)).connect(tr).connect(g).connect(o); },
+  water(c, o, t, len){ const d = Math.min(4, Math.max(2, len)), n = noise(c, t, d + 1), wv = c.createGain(), l = osc(c, 'sine', .45, t, d + 1), lg = c.createGain(); lg.gain.value = .45; wv.gain.value = .55; l.connect(lg).connect(wv.gain); n.connect(filt(c, 'bandpass', 520, .7)).connect(wv).connect(env(c, t, .7, d - 1.4, .8, .7)).connect(o); },
+  wind(c, o, t, len){ const d = Math.min(4.5, Math.max(2.5, len)), n = noise(c, t, d + 1), bp = filt(c, 'bandpass', 650, 3), l = osc(c, 'sine', .3, t, d + 1), lg = c.createGain(); lg.gain.value = 260; l.connect(lg).connect(bp.frequency); n.connect(bp).connect(env(c, t, 1, d - 2, 1, .55)).connect(o); },
+  heartbeat(c, o, t){ for (let k = 0; k < 3; k++) [0, .22].forEach((x, j) => { const tt = t + k * .85 + x, s = osc(c, 'sine', 62, tt, .4); s.frequency.exponentialRampToValueAtTime(38, tt + .18); s.connect(env(c, tt, .005, 0, .2, j ? .55 : .9)).connect(o); }); },
+  tick(c, o, t){ for (let k = 0; k < 6; k++) { const tt = t + k * .5; osc(c, 'square', k % 2 ? 1500 : 1900, tt, .05).connect(filt(c, 'highpass', 1200)).connect(env(c, tt, .001, 0, .03, .18)).connect(o); } },
+  cash(c, o, t){ noise(c, t, .1).connect(filt(c, 'bandpass', 5000, 2)).connect(env(c, t, .001, 0, .05, .5)).connect(o); [1318, 1975, 2637].forEach(f => osc(c, 'sine', f, t + .08, 1).connect(env(c, t + .08, .003, 0, .8, .14)).connect(o)); },
+  glitch(c, o, t){ const r = rng(Math.round(t * 100)); for (let k = 0; k < 9; k++) { const tt = t + k * .055, d = .02 + r() * .04; osc(c, 'square', 200 + r() * 1400, tt, d + .01).connect(env(c, tt, .001, d * .6, .01, .12)).connect(o); } },
+  sting(c, o, t){ const lp = filt(c, 'lowpass', 300); lp.frequency.setValueAtTime(300, Math.max(0, t)); lp.frequency.exponentialRampToValueAtTime(3000, t + 1.2); const g = c.createGain(); g.gain.setValueAtTime(0, Math.max(0, t)); g.gain.linearRampToValueAtTime(.16, t + 1.2); g.gain.linearRampToValueAtTime(0, t + 2.8); lp.connect(g).connect(o); [220, 233.1, 311.1, 466.2].forEach(f => osc(c, 'sawtooth', f, t, 3).connect(lp)); }
+};
+function guessSfx(s, i, n, mood){
+  const x = s.text.toLowerCase();
+  if (i === 0) return /explo|blast|bomb/.test(x) ? 'boom' : 'impact';
+  if (/explo|blast|bomb|crash|collapsed|destroy/.test(x)) return 'boom';
+  if (/quake|shook|shak|tremor|rumbl|collaps|crumbl/.test(x)) return 'rumble';
+  if (/wave|flood|ocean|sea\b|water|tsunami|river|rain|drown/.test(x)) return 'water';
+  if (/wind|storm|snow|blizzard|freez|cold|hurricane/.test(x)) return 'wind';
+  if (/\$|billion|million|dollar|cash|paid|money|profit|bank/.test(x)) return mood === 'dark_tension' || mood === 'horror' ? 'impact' : 'cash';
+  if (/heart|fear|scream|whisper|silence|breath|footstep/.test(x)) return 'heartbeat';
+  if (/clock|countdown|seconds|minute later|tick/.test(x)) return 'tick';
+  if (/hack|computer|data|online|code|glitch/.test(x)) return 'glitch';
+  if (/but |then |suddenly|until|nobody|never|truth|secret|real reason/.test(x) && i % 2) return 'riser';
+  if (/\d/.test(x) && x.split(/\s+/).length < 16) return 'impact';
+  return i % 3 === 0 && i < n - 1 ? 'whoosh' : 'none';
+}
+function soundPlan(){
+  const T = AUDIO.sceneTimes, mood = currentMood(), plan = []; let last = '';
+  P.scenes.forEach((s, i) => {
+    let fx = SFX.includes(s.sfx) || s.sfx === 'none' ? s.sfx : guessSfx(s, i, P.scenes.length, mood);
+    if (fx === last && fx !== 'none') fx = 'whoosh';
+    if (fx === 'whoosh' && last && last !== 'none' && last !== 'whoosh') fx = 'none';
+    if (fx && fx !== 'none' && T[i]) plan.push({i, fx, t: T[i].start, len: T[i].end - T[i].start});
+    last = fx || 'none';
+  });
+  return plan;
+}
+function currentMood(){ const m = $('st_music').value; return MOODS[m] ? m : MOODS[P.music_mood] ? P.music_mood : NICHE_MOOD[P.niche] || 'mystery'; }
+function musicBed(c, out, dur, key){
+  const M = MOODS[key], r = rng(dur * 1000 | 0);
+  for (let k = 0, t0 = 0; t0 < dur; k++, t0 += M.bar) {
+    const ch = M.prog[k % M.prog.length], lp = filt(c, 'lowpass', M.cut, .5), g = c.createGain(), end = Math.min(dur + 1, t0 + M.bar);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + Math.min(2.5, M.bar * .35)); g.gain.setValueAtTime(1, end); g.gain.linearRampToValueAtTime(0, end + 1.6);
+    lp.connect(g).connect(out);
+    ch.forEach(iv => [-7, 7].forEach(cents => { const o = osc(c, 'sawtooth', hz(M.root + iv + 12), t0, end - t0 + 1.7); o.detune.value = cents; const og = c.createGain(); og.gain.value = .045; o.connect(og).connect(lp); }));
+    const sub = osc(c, 'sine', hz(M.root + ch[0] - 12), t0, end - t0 + 1.7), sg = c.createGain(); sg.gain.value = .16; sub.connect(sg).connect(g);
+    if (r() < M.bells) { const nb = 1 + Math.floor(r() * 3); for (let b = 0; b < nb; b++) { const tt = t0 + .5 + r() * (M.bar - 1.5), f = hz(M.root + ch[Math.floor(r() * 3)] + 24); [1, 2.76].forEach((m, j) => osc(c, 'sine', f * m, tt, 3).connect(env(c, tt, .005, 0, 2.6, j ? .015 : .05)).connect(out)); } }
+    if (M.pulse) { const beat = 60 / M.pulse; for (let tt = t0; tt < end - .01; tt += beat) {
+      const kk = osc(c, 'sine', 85, tt, .5); kk.frequency.exponentialRampToValueAtTime(42, tt + .2); kk.connect(env(c, tt, .003, 0, .3, key === 'upbeat' ? .32 : .22)).connect(out);
+      if (key === 'upbeat') [0, .5].forEach(h => { const f = hz(M.root + ch[Math.floor(((tt + h) / beat * 2) % 3)] + 24); osc(c, 'triangle', f, tt + h * beat, .4).connect(env(c, tt + h * beat, .003, 0, .3, .05)).connect(out); });
+    } }
+  }
+}
+function duck(gain, base){
+  const pcm = AUDIO.pcm, rate = AUDIO.rate, win = Math.round(rate * .1), act = [];
+  for (let i = 0; i < pcm.length; i += win) { let s = 0; const e = Math.min(pcm.length, i + win); for (let j = i; j < e; j += 4) s += Math.abs(pcm[j]); act.push(s / ((e - i) / 4) > 700); }
+  const on = act.map((a, i) => act.slice(Math.max(0, i - 3), i + 4).some(Boolean));
+  gain.gain.setValueAtTime(on[0] ? base * .38 : base, 0); for (let i = 1; i < on.length; i++) if (on[i] !== on[i - 1]) gain.gain.setTargetAtTime(on[i] ? base * .38 : base, Math.max(0, i * .1 - .05), on[i] ? .08 : .4);
+}
+async function renderMix(){
+  const SR = 44100, vdur = AUDIO.pcm.length / AUDIO.rate, dur = vdur + 1.5, c = new OfflineAudioContext(2, Math.ceil(dur * SR), SR);
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = .003; comp.release.value = .25; comp.connect(c.destination);
+  const vb = c.createBuffer(1, AUDIO.pcm.length, AUDIO.rate), vc = vb.getChannelData(0); for (let i = 0; i < AUDIO.pcm.length; i++) vc[i] = AUDIO.pcm[i] / 32768;
+  const vs = c.createBufferSource(); vs.buffer = vb; vs.connect(comp); vs.start(0);
+  const mode = $('st_music').value, vol = +$('st_mvol').value / 100;
+  if (mode !== 'off' && vol > 0) {
+    const mg = c.createGain(), mf = c.createGain(); mf.gain.setValueAtTime(0, 0); mf.gain.linearRampToValueAtTime(1, 2); mf.gain.setValueAtTime(1, dur - 3); mf.gain.linearRampToValueAtTime(0, dur - .2);
+    mg.connect(mf).connect(comp); duck(mg, vol * 2.2);
+    if (mode === 'file' && MUSIC) { const mb = await c.decodeAudioData(MUSIC.data.slice(0)), ms = c.createBufferSource(); ms.buffer = mb; ms.loop = true; const fg = c.createGain(); fg.gain.value = .45; ms.connect(fg).connect(mg); ms.start(0); ms.stop(dur); }
+    else musicBed(c, mg, dur, currentMood());
+  }
+  if ($('st_sfx').checked) { const sg = c.createGain(); sg.gain.value = .55; sg.connect(comp); soundPlan().forEach(p => FX[p.fx](c, sg, Math.max(.05, p.t), p.len)); }
+  const out = await c.startRendering(); let pk = 0; for (let ch = 0; ch < 2; ch++) { const d = out.getChannelData(ch); for (let i = 0; i < d.length; i += 2) pk = Math.max(pk, Math.abs(d[i])); }
+  if (pk > .97) { const k = .97 / pk; for (let ch = 0; ch < 2; ch++) { const d = out.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] *= k; } }
+  return MIXBUF = out;
+}
+function wav2(buf){
+  const n = buf.length, ch = buf.numberOfChannels, b = new ArrayBuffer(44 + n * ch * 2), v = new DataView(b), w = (o, s) => [...s].forEach((x, i) => v.setUint8(o + i, x.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * ch * 2, true);
+  const out = new Int16Array(b, 44), cs = [...Array(ch)].map((_, k) => buf.getChannelData(k)); for (let i = 0; i < n; i++) for (let k = 0; k < ch; k++) out[i * ch + k] = Math.max(-1, Math.min(1, cs[k][i])) * 32767;
+  return new Blob([b], {type: 'audio/wav'});
+}
+async function previewMix(){
+  if (!AUDIO) { setSt('Make or upload the voice first.', 'b'); return; }
+  setSt('Mixing voice, music and sound effects…'); try { const m = await renderMix(); const a = $('st_mixAudio'); a.src = URL.createObjectURL(wav2(m)); a.hidden = false; renderTimes(); setSt('Sound ready: music "' + ($('st_music').value === 'file' && MUSIC ? MUSIC.name : MOODS[currentMood()].label) + '", ' + ($('st_sfx').checked ? soundPlan().length + ' sound effects' : 'no sound effects') + '. Press play to listen.', 'g'); } catch (e) { setSt('Sound mix failed: ' + e.message, 'b'); }
+}
+function soundForm(save){
+  const ids = ['st_music', 'st_mvol'], cks = ['st_sfx', 'st_caps', 'st_auto', 'st_autoDl'];
+  if (save) { const f = {}; ids.forEach(id => f[id] = $(id).value); cks.forEach(id => f[id] = $(id).checked); S.set('sound', f); return; }
+  const f = S.get('sound', null); if (!f) return; ids.forEach(id => { if (f[id] != null) $(id).value = f[id]; }); cks.forEach(id => { if (f[id] != null) $(id).checked = f[id]; });
+}
+function autoReady(){ return AUDIO && P.scenes && P.scenes.every((s, i) => IMAGES[i]); }
+function maybeAuto(){ if ($('st_auto').checked && autoReady() && !$('st_vidBtn').disabled) setTimeout(buildVideo, 600); }
+
 // ---------- 4. video ----------
 function loadImg(src){ return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
 async function buildVideo(){
@@ -335,14 +457,14 @@ async function buildVideo(){
   try {
     setSt('Loading images…'); const imgs = []; for (const src of IMAGES.slice(0, P.scenes.length)) imgs.push(await loadImg(src));
     const [W, H] = $('st_res').value.split('x').map(Number), cv = $('st_canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-    const ac = new AudioContext(), buf = ac.createBuffer(1, AUDIO.pcm.length, AUDIO.rate), ch = buf.getChannelData(0);
-    for (let i = 0; i < AUDIO.pcm.length; i++) ch[i] = AUDIO.pcm[i] / 32768;
+    if (document.hidden) { setSt('Come back to this tab: the video starts recording as soon as you see it.', 'w'); await new Promise(r => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); r(); } }; document.addEventListener('visibilitychange', f); }); }
+    setSt('Mixing voice, music and sound effects…'); const buf = await renderMix(), ac = new AudioContext();
     const src = ac.createBufferSource(); src.buffer = buf; const dest = ac.createMediaStreamDestination(); src.connect(dest);
     const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
     const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
     const rec = new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: W >= 1920 ? 8e6 : 5e6}), chunks = [];
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-    const T = AUDIO.sceneTimes, dur = AUDIO.pcm.length / AUDIO.rate, caps = $('st_caps').checked, fade = .45;
+    const T = AUDIO.sceneTimes, dur = buf.duration - .3, caps = $('st_caps').checked, fade = .45;
     const draw = (i, t, alpha) => {
       const im = imgs[i], s = T[i], len = Math.max(.5, s.end - s.start), p = Math.min(1, Math.max(0, (t - s.start) / len)), dir = i % 4;
       const z = dir % 2 ? 1.12 - .1 * p : 1.02 + .1 * p, cover = Math.max(W / im.width, H / im.height) * z, w = im.width * cover, h = im.height * cover;
@@ -371,6 +493,7 @@ async function buildVideo(){
     const blob = new Blob(chunks, {type: mime.split(';')[0]}), ext = mime.includes('mp4') ? 'mp4' : 'webm';
     P.videoExt = ext; window.__tsVideo = blob; $('st_out').src = URL.createObjectURL(blob); $('st_outbox').hidden = false; step(5);
     setSt('Video ready (' + ext.toUpperCase() + ', ' + (blob.size / 1e6).toFixed(1) + ' MB). Download it with the upload pack.', 'g');
+    if ($('st_autoDl').checked) { await sleep(500); await exportZip(); }
   } catch (e) { setSt('Video failed: ' + e.message, 'b'); }
   b.disabled = false;
 }
@@ -400,6 +523,7 @@ async function exportZip(){
   z.file('voice-prompt.txt', 'Voice: ' + P.voice + '\nStyle: ' + P.vstyle + '\n\n' + P.scenes.map(s => s.text).join(' '));
   if (P.sceneTimes) z.file('subtitles.srt', P.scenes.map((s, i) => { const f = x => { const ms = Math.round(x * 1000); return new Date(ms).toISOString().substr(11, 12).replace('.', ','); }; return (i + 1) + '\n' + f(P.sceneTimes[i].start) + ' --> ' + f(P.sceneTimes[i].end) + '\n' + s.text + '\n'; }).join('\n'));
   if (AUDIO) z.file('voice.wav', wav(AUDIO.pcm, AUDIO.rate));
+  if (MIXBUF) { z.file('voice-music-sfx.wav', wav2(MIXBUF)); z.file('sound-plan.txt', 'Music: ' + ($('st_music').value === 'file' && MUSIC ? MUSIC.name : MOODS[currentMood()].label + ' (made by TrendScope, free to use)') + '\n\n' + soundPlan().map(p => tc(p.t) + '  scene ' + (p.i + 1) + '  ' + p.fx).join('\n')); }
   const imgs = z.folder('images');
   for (let i = 0; i < P.scenes.length; i++) if (IMAGES[i]) { const bl = await (await fetch(IMAGES[i])).blob(); imgs.file(String(i + 1).padStart(3, '0') + (bl.type.includes('jpeg') ? '.jpg' : '.png'), bl); }
   if (window.__tsVideo) z.file(name + '.' + (P.videoExt || 'mp4'), window.__tsVideo);
@@ -420,7 +544,7 @@ function renderP(){
   $('st_vp').value = 'Voice: ' + P.voice + '\nStyle: ' + P.vstyle + '\n\n' + P.scenes.map(s => s.text).join(' ');
   renderTimes(); renderUpload();
 }
-function renderTimes(){ if (!P.sceneTimes) return; document.querySelectorAll('#st_scenes .scene').forEach((el, i) => { const t = P.sceneTimes[i]; if (t) el.querySelector('.stime').textContent = 'Scene ' + (i + 1) + ' · ' + tc(t.start) + ' – ' + tc(t.end); }); }
+function renderTimes(){ if (!P.sceneTimes) return; const fx = {}; if (AUDIO && $('st_sfx')?.checked) try { soundPlan().forEach(p => fx[p.i] = p.fx); } catch (e) {} document.querySelectorAll('#st_scenes .scene').forEach((el, i) => { const t = P.sceneTimes[i]; if (t) el.querySelector('.stime').textContent = 'Scene ' + (i + 1) + ' · ' + tc(t.start) + ' – ' + tc(t.end) + (fx[i] ? ' · sound: ' + fx[i] : ''); }); }
 
 // ---------- settings: Gemini key ----------
 async function testGKey(){
@@ -453,6 +577,13 @@ function init(){
   dz.addEventListener('drop', async e => { e.preventDefault(); dz.classList.remove('over'); uploadImages(await filesFromDrop(e.dataTransfer)); });
   document.addEventListener('paste', e => { if (!$('v-studio').classList.contains('on')) return; const fs = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type)); if (fs.length) { e.preventDefault(); uploadImages(fs); } });
   $('st_vidBtn').addEventListener('click', buildVideo);
+  $('st_music').innerHTML = '<option value="auto">Auto (fits the video)</option>' + Object.entries(MOODS).map(([k, m]) => '<option value="' + k + '">' + m.label + '</option>').join('') + '<option value="file">My own music file…</option><option value="off">No music</option>';
+  soundForm(false);
+  ['st_music', 'st_mvol', 'st_sfx', 'st_caps', 'st_auto', 'st_autoDl'].forEach(id => $(id).addEventListener('change', () => { soundForm(true); MIXBUF = null; renderTimes(); }));
+  $('st_music').addEventListener('change', () => { if ($('st_music').value === 'file' && !MUSIC) $('st_musicFile').click(); });
+  $('st_musicFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; MUSIC = {name: f.name, data: await f.arrayBuffer()}; idb.set('music', MUSIC); $('st_music').value = 'file'; soundForm(true); setSt('Music file ready: ' + f.name + '. It loops under the voice and gets quieter when the narrator speaks.', 'g'); });
+  idb.get('music').then(m => { if (m && m.data) MUSIC = m; }).catch(() => {});
+  $('st_mixBtn').addEventListener('click', previewMix);
   $('st_zip').addEventListener('click', exportZip);
   $('st_copyAll').addEventListener('click', async e => { try { await navigator.clipboard.writeText(P.scenes.map(s => String(s.n).padStart(3, '0') + '  ' + s.prompt).join('\n\n')); e.target.textContent = 'Copied'; } catch (x) { e.target.textContent = 'Copy failed'; } });
   $('st_scenes').addEventListener('click', async e => { const i = e.target.dataset.copy; if (i == null) return; try { await navigator.clipboard.writeText(P.scenes[+i].prompt); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy prompt', 1200); } catch (x) {} });
