@@ -63,7 +63,7 @@ nav button.on span{background:var(--acc);color:#111}
 
 <style>
 .view{display:none;padding-block:20px}.view.on{display:block}
-.hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
 @media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
 .hero h2{font-size:30px;margin-bottom:6px}
 .packs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
@@ -74,6 +74,9 @@ nav button.on span{background:var(--acc);color:#111}
 textarea#kw{width:100%;min-height:120px;resize:vertical}
 #sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #sugg button{font-weight:500;font-size:13px;padding:4px 10px}
+.cats{display:flex;flex-wrap:wrap;gap:6px}
+.cats label{display:flex;gap:6px;align-items:center;margin:0;padding:6px 10px;border:1px solid var(--line);border-radius:99px;color:var(--ink);font-size:13px;cursor:pointer}
+.cats input{width:auto;margin:0}
 .steps{margin:0;padding-inline-start:20px;color:var(--mute);font-size:14px}
 .steps li{margin:4px 0}
 .steps b{color:var(--ink)}
@@ -81,16 +84,13 @@ textarea#kw{width:100%;min-height:120px;resize:vertical}
 <section class="view on" id="v-hunt">
   <div class="hero">
     <div class="card">
-      <h2>Find topics that already hit 100K for small channels</h2>
-      <p class="mute" style="margin:0">Pick a niche pack or write your own keywords. TrendScope keeps only <b style="color:var(--ink)">breakouts</b>: videos with big views on small or new channels, the proof a newcomer can win.</p>
-      <div class="packs" id="packs"></div>
-      <label for="kw">Keywords, one per line (each = 1 search = 100 quota; repeats within 12 h are free from cache)</label>
-      <textarea id="kw" placeholder="survival story animation&#10;cozy survival story"></textarea>
-      <div class="row" style="margin-top:8px"><button class="sm" id="suggBtn" type="button">+ Ideas from YouTube autocomplete (free)</button></div>
-      <div id="sugg"></div>
-    </div>
-    <div class="card">
-      <h3 style="margin-bottom:10px">Scan settings</h3>
+      <h2 style="font-size:24px;margin-bottom:6px">Discover: all of YouTube, no keyword</h2>
+      <p class="mute" style="margin:0 0 10px;font-size:14px">Takes the most viewed videos of the period in each category you tick, then keeps the ones from small or new channels. The niche comes from the numbers, not from us.</p>
+      <div class="cats" id="cats"></div>
+      <div class="row" style="margin-top:10px"><label for="dpages" style="margin:0">Depth</label><select id="dpages"><option value="1" selected>50 per category</option><option value="2">100 per category</option><option value="3">150 per category</option></select>
+        <button class="pri" id="discBtn" type="button">Discover</button><span id="dcost" class="mute" style="font-size:13px"></span></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <h3 style="margin-bottom:10px">Settings for both searches</h3>
       <div class="grid">
         <div><label for="win">Posted in</label><select id="win"><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></div>
         <div><label for="dur">Length</label><select id="dur"><option value="notshort" selected>Long-form (4 min+)</option><option value="medium">4 to 20 min</option><option value="long">20 min+</option><option value="short">Shorts (under 4 min)</option><option value="any">Any</option></select></div>
@@ -99,11 +99,21 @@ textarea#kw{width:100%;min-height:120px;resize:vertical}
         <div><label for="order">Rank by</label><select id="order"><option value="viewCount" selected>Most viewed</option><option value="relevance">Relevance</option></select></div>
         <div><label for="pages">Depth</label><select id="pages"><option value="1" selected>50 per keyword</option><option value="2">100 per keyword</option></select></div>
       </div>
-      <div class="row" style="margin-top:14px"><button class="pri" id="scanBtn" type="button">Hunt breakouts</button><span id="cost" class="mute" style="font-size:13px"></span></div>
+      
       <div id="status" style="margin-top:8px;font-size:14px"></div>
       <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
       <div class="row"><button class="sm" id="trendBtn" type="button">Cheap scan: today's trending (about 8 quota)</button></div>
       <p class="mute" style="font-size:12px;margin:6px 0 0">Reads YouTube's trending lists for 8 categories in your region and keeps small-channel breakouts. No keyword needed.</p>
+    </div>
+    <div class="card">
+      <h2>Or search one idea you already have</h2>
+      <p class="mute" style="margin:0">Optional. Start with <b style="color:var(--ink)">Discover</b> first: it searches all of YouTube with no keyword. Use this box only to dig into a niche you found.</p>
+      <details style="margin:10px 0"><summary class="mute" style="cursor:pointer;font-size:13px">Example keywords (optional)</summary><div class="packs" id="packs"></div></details>
+      <label for="kw">Keywords, one per line (each = 1 search = 100 quota; repeats within 12 h are free from cache)</label>
+      <textarea id="kw" placeholder="survival story animation&#10;cozy survival story"></textarea>
+      <div class="row" style="margin-top:8px"><button class="sm" id="suggBtn" type="button">+ Ideas from YouTube autocomplete (free)</button></div>
+      <div id="sugg"></div>
+      <div class="row" style="margin-top:14px"><button id="scanBtn" type="button">Search keywords</button><span id="cost" class="mute" style="font-size:13px"></span></div>
     </div>
   </div>
 
@@ -158,7 +168,7 @@ tr:hover td{background:#141923}
     <th data-k="ageH" class="num">Posted</th>
     <th data-k="durS" class="num">Length</th>
     <th></th>
-  </tr></thead><tbody id="tbody"><tr><td colspan="10" class="empty">Pick a pack or type keywords, then press Hunt breakouts.</td></tr></tbody></table></div>
+  </tr></thead><tbody id="tbody"><tr><td colspan="10" class="empty">Tick categories and press Discover, or search a keyword.</td></tr></tbody></table></div>
 </section>
 
 <style>
@@ -325,14 +335,14 @@ async function channelsById(ids){
   return out;
 }
 async function searchIds(q, o){
-  const key = JSON.stringify([q, o.days, o.dur, o.order, o.pages, o.region, o.lang]);
+  const key = JSON.stringify([q, o.days, o.dur, o.order, o.pages, o.region, o.lang, o.cat || '']);
   const cache = store.get('cache', {});
   const hit = cache[key];
   if (hit && now() - hit.t < 12*36e5) return {ids: hit.ids, cached: true};
   const ids = []; let token = '';
   const after = new Date(now() - o.days*864e5).toISOString();
   for (let p = 0; p < o.pages; p++) {
-    const j = await yt('search', {part:'id', type:'video', q, order:o.order, maxResults:50, publishedAfter:after, regionCode:o.region, relevanceLanguage:o.lang,
+    const j = await yt('search', {part:'id', type:'video', q, videoCategoryId:o.cat || '', order:o.order, maxResults:50, publishedAfter:after, regionCode:o.region, relevanceLanguage:o.lang,
       videoDuration:(['short','medium','long'].includes(o.dur) ? o.dur : ''), pageToken:token}, 100);
     (j.items || []).forEach(i => i.id?.videoId && ids.push(i.id.videoId));
     token = j.nextPageToken; if (!token) break;
@@ -395,7 +405,7 @@ async function finish(all, label){
   render(); renderThemes();
 }
 async function hunt(){
-  const kws = keywords(); if (!kws.length) { setStatus('Pick a pack or type a keyword first.', 'b'); return; }
+  const kws = keywords(); if (!kws.length) { setStatus('Type a keyword first, or use Discover.', 'b'); return; }
   const o = opts(); $('scanBtn').disabled = true; const all = []; kwReports = [];
   try {
     for (let i = 0; i < kws.length; i++) {
@@ -411,7 +421,28 @@ async function hunt(){
   } catch (e) { setStatus(e.message, 'b'); }
   $('scanBtn').disabled = false; showCost();
 }
-const CATS = [['1','Film & Animation'],['24','Entertainment'],['27','Education'],['22','People & Blogs'],['28','Science & Tech'],['26','Howto & Style'],['17','Sports'],['25','News & Politics']];
+const CATS = [['1','Film & Animation'],['24','Entertainment'],['27','Education'],['22','People & Blogs'],['28','Science & Tech'],['26','Howto & Style'],['17','Sports'],['25','News & Politics'],['20','Gaming'],['19','Travel & Events'],['15','Pets & Animals'],['2','Autos']];
+const DEF_CATS = ['1','24','27','22','28','17'];
+function selCats(){ return [...document.querySelectorAll('#cats input:checked')].map(i => i.value); }
+function dCost(){ const n = selCats().length * +$('dpages').value; $('dcost').textContent = n ? 'About ' + (n*100 + n*2) + ' quota (cached for 12 h)' : 'Tick at least one category'; }
+async function discover(){
+  const cats = selCats(); if (!cats.length) { setStatus('Tick at least one category.', 'b'); return; }
+  const o = {...opts(), order: 'viewCount', pages: +$('dpages').value}; $('discBtn').disabled = true; const all = []; kwReports = [];
+  try {
+    for (let i = 0; i < cats.length; i++) {
+      const name = CATS.find(c => c[0] === cats[i])[1];
+      setStatus('Discovering ' + name + ' (' + (i+1) + '/' + cats.length + ')…');
+      const {ids, cached} = await searchIds('', {...o, cat: cats[i]});
+      const vids = await videosById(ids);
+      const chs = await channelsById([...new Set(vids.map(v => v.snippet.channelId))]);
+      let r = vids.map(v => buildRow(v, chs[v.snippet.channelId], name));
+      if (o.dur === 'notshort') r = r.filter(x => x.durS >= 240);
+      all.push(...r); kwReports.push(kwReport('All YouTube: ' + name, r, o, cached));
+    }
+    await finish(all, 'Discovered');
+  } catch (e) { setStatus(e.message, 'b'); }
+  $('discBtn').disabled = false; dCost();
+}
 async function trending(){
   const b = $('trendBtn'); b.disabled = true; const all = []; kwReports = [];
   try {
@@ -493,7 +524,7 @@ function render(){
   const list = filtered();
   $('count').textContent = list.length + ' shown of ' + rows.length;
   const watched = new Set(store.get('watch', []).map(w => w.id));
-  if (!list.length) { $('tbody').innerHTML = '<tr><td colspan="10" class="empty">' + (rows.length ? 'No breakout passes these filters. Lower "views over", raise "subs under", or tick "Show all videos".' : 'Pick a pack or type keywords, then press Hunt breakouts.') + '</td></tr>'; return; }
+  if (!list.length) { $('tbody').innerHTML = '<tr><td colspan="10" class="empty">' + (rows.length ? 'No breakout passes these filters. Lower "views over", raise "subs under", or tick "Show all videos".' : 'Tick categories and press Discover, or search a keyword.') + '</td></tr>'; return; }
   $('tbody').innerHTML = list.map(r => {
     const b = [];
     if (r.views >= 1e5) b.push('<span class="pill y">100K+</span>');
@@ -633,6 +664,10 @@ $('packs').innerHTML = Object.keys(PACKS).map(k => '<button type="button" data-p
 $('packs').addEventListener('click', e => { const k = e.target.closest('button')?.dataset.pack; if (!k) return;
   document.querySelectorAll('#packs button').forEach(b => b.classList.toggle('on', b.dataset.pack === k)); $('kw').value = PACKS[k].join('\n'); store.set('o_kw', $('kw').value); showCost(); });
 $('scanBtn').addEventListener('click', hunt);
+$('cats').innerHTML = CATS.map(([id, n]) => '<label><input type="checkbox" value="' + id + '"' + ((store.get('cats', DEF_CATS)).includes(id) ? ' checked' : '') + '>' + esc(n) + '</label>').join('');
+$('cats').addEventListener('change', () => { store.set('cats', selCats()); dCost(); });
+$('dpages').addEventListener('change', dCost);
+$('discBtn').addEventListener('click', discover);
 $('trendBtn').addEventListener('click', trending);
 ['kw','pages','win','dur','order','region','lang'].forEach(id => { $(id).addEventListener('input', showCost); $(id).addEventListener('change', () => { store.set('o_' + id, $(id).value); showCost(); }); });
 ['fView','fSubs','fAge','fText','fAll','fSeen'].forEach(id => $(id).addEventListener('input', () => { store.set('f_' + id, $(id).type === 'checkbox' ? $(id).checked : $(id).value); render(); }));
@@ -670,7 +705,7 @@ $('resetQ').addEventListener('click', () => { store.set('quota', {day: pacificDa
 ['fView','fSubs','fAge','fText','fAll','fSeen'].forEach(id => { const v = store.get('f_' + id, null); if (v != null) { if ($(id).type === 'checkbox') $(id).checked = v; else $(id).value = v; } });
 rows.forEach(r => { if (r.score == null) r.score = score(r); });
 if (store.get('key', '')) $('key').value = store.get('key', '');
-quota(); showCost(); render(); renderThemes();
+quota(); showCost(); dCost(); render(); renderThemes();
 if (!store.get('key', '')) go('settings');
 }
 </script>
