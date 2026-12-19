@@ -85,7 +85,7 @@ textarea#kw{width:100%;min-height:120px;resize:vertical}
   <div class="hero">
     <div class="card">
       <h2 style="font-size:24px;margin-bottom:6px">Discover: all of YouTube, no keyword</h2>
-      <p class="mute" style="margin:0 0 10px;font-size:14px">Takes the most viewed videos of the period in each category you tick, then keeps the ones from small or new channels. The niche comes from the numbers, not from us.</p>
+      <p class="mute" style="margin:0 0 10px;font-size:14px">Takes the most viewed videos of the period in each category you tick (4 to 20 min when Length is long-form), then keeps the ones from small or new channels. The niche comes from the numbers, not from us.</p>
       <div class="cats" id="cats"></div>
       <div class="row" style="margin-top:10px"><label for="dpages" style="margin:0">Depth</label><select id="dpages"><option value="1" selected>50 per category</option><option value="2">100 per category</option><option value="3">150 per category</option></select>
         <button class="pri" id="discBtn" type="button">Discover</button><span id="dcost" class="mute" style="font-size:13px"></span></div>
@@ -394,7 +394,9 @@ function showCost(){
 }
 function setStatus(t, cls){ $('status').innerHTML = cls ? '<span class="pill ' + cls + '">' + esc(t) + '</span>' : esc(t); }
 
+function latinOk(t){ const L = (t.match(/\p{L}/gu) || []).length; return !L || (t.match(/[A-Za-z]/g) || []).length / L >= .8; }
 async function finish(all, label){
+  if ($('lang').value === 'en') all = all.filter(r => latinOk(r.title));
   const prevSeen = new Set(store.get('seen', []));
   const map = new Map(); all.forEach(r => { if (!map.has(r.id)) map.set(r.id, r); });
   rows = [...map.values()];
@@ -432,7 +434,7 @@ async function discover(){
     for (let i = 0; i < cats.length; i++) {
       const name = CATS.find(c => c[0] === cats[i])[1];
       setStatus('Discovering ' + name + ' (' + (i+1) + '/' + cats.length + ')…');
-      const {ids, cached} = await searchIds('', {...o, cat: cats[i]});
+      const {ids, cached} = await searchIds('', {...o, cat: cats[i], dur: o.dur === 'notshort' ? 'medium' : o.dur});
       const vids = await videosById(ids);
       const chs = await channelsById([...new Set(vids.map(v => v.snippet.channelId))]);
       let r = vids.map(v => buildRow(v, chs[v.snippet.channelId], name));
