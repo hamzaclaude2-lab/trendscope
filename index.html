@@ -173,21 +173,31 @@ textarea.out{width:100%;min-height:240px;font:13px/1.5 ui-monospace,Consolas,mon
     <div class="actions4">
       <div class="card act"><h3>2 · Voice</h3><p>Gemini reads the script with your voice. Or upload a voice you made in AI Studio.</p><div class="row"><button class="pri" id="st_voiceBtn" type="button">Make voice</button><label class="sm" style="margin:0"><input type="file" id="st_voiceFile" accept="audio/*" style="width:auto;font-size:13px;padding:4px"></label></div><audio id="st_audio" controls style="width:100%;margin-top:8px"></audio></div>
       <div class="card act"><h3>3 · Images</h3><p>Gemini makes one image per scene. Or copy the prompts into Flow and upload the images named 001, 002…</p><div class="row"><button class="pri" id="st_imgBtn" type="button">Make images</button><button class="sm" id="st_imgRetry" type="button">Retry missing</button><button class="sm" id="st_copyAll" type="button">Copy all prompts</button></div><div id="st_drop" class="drop" tabindex="0"><b>Drop your images or the whole folder here</b><span>or press Ctrl+V to paste · any names, any order: Gemini places them</span><div class="row" style="justify-content:center;margin-top:8px"><label class="pick">Choose images<input type="file" id="st_imgFiles" accept="image/*" multiple hidden></label><label class="pick">Choose folder<input type="file" id="st_imgDir" webkitdirectory multiple hidden></label></div></div></div>
-      <div class="card act"><h3>4 · Video</h3><p>Zoom and pan on every image, timed to the voice, with music, sound effects and captions. Records in real time: keep the tab open.</p>
+      <div class="card act"><h3>4 · Video</h3><p>Zoom and pan on every image, timed to the voice, with music, sound effects and captions that fit the niche and the reference. Records in real time: keep the tab open.</p>
 <div class="snd"><label for="st_music">Music</label><select id="st_music"></select><input type="file" id="st_musicFile" accept="audio/*" hidden>
 <label for="st_mvol">Music volume</label><input type="range" id="st_mvol" min="0" max="50" value="20">
 <label class="chk"><input type="checkbox" id="st_sfx" checked> Sound effects</label>
-<label class="chk"><input type="checkbox" id="st_caps" checked> Captions</label>
+<label for="st_cap">Captions</label><select id="st_cap"></select>
 <label class="chk"><input type="checkbox" id="st_auto" checked> Build by itself when ready</label>
-<label class="chk"><input type="checkbox" id="st_autoDl" checked> Download folder when done</label>
 <button class="sm" id="st_mixBtn" type="button">Listen to the sound</button><audio id="st_mixAudio" controls hidden></audio></div>
 <button class="pri" id="st_vidBtn" type="button">Build video</button><div class="prog"><i id="st_prog"></i></div></div>
-      <div class="card act"><h3>5 · Download</h3><p>One folder: video, voice, numbered images, script, subtitles, image and voice prompts, title, description, tags, chapters.</p><button class="go" id="st_zip" type="button">Download folder (ZIP)</button></div>
+      <div class="card act"><h3>5 · Publish</h3><p>Copy the title, description and tags one by one in the Publish kit below, and download the 2 thumbnails. Then download the video.</p><button class="go" id="st_dlVid" type="button" disabled>Download video</button><button class="sm" id="st_zip" type="button" style="margin-top:8px">Everything in one folder (ZIP)</button></div>
     </div>
     <canvas id="st_canvas" style="width:100%;max-width:640px;margin-top:12px;border-radius:10px;background:#000;display:block"></canvas>
     <div id="st_outbox" hidden style="margin-top:10px"><video id="st_out" controls style="width:100%;max-width:640px;border-radius:10px"></video></div>
   </div>
   <div id="st_result" hidden>
+    <div class="card kit" style="margin-top:12px"><h3 style="font-size:16px">Publish kit: copy each field into YouTube Studio</h3>
+      <div class="kf"><div class="kh"><b>Title</b><span id="k_tlen" class="mute"></span><button class="sm" type="button" data-kcopy="k_title">Copy</button></div><input id="k_title"><div class="tpick" id="k_tpick"></div></div>
+      <div class="kf"><div class="kh"><b>Description</b><span class="mute">chapters and hashtags included</span><button class="sm" type="button" data-kcopy="k_desc">Copy</button></div><textarea id="k_desc" rows="9"></textarea></div>
+      <div class="kf"><div class="kh"><b>Tags</b><span id="k_glen" class="mute"></span><button class="sm" type="button" data-kcopy="k_tags">Copy</button></div><textarea id="k_tags" rows="3"></textarea></div>
+      <div class="kf"><div class="kh"><b>Settings</b></div><div class="mute">Altered or synthetic content: <b>Yes</b> · Paid promotion: <b>No</b> · Made for kids: <b>No</b> · Visibility: <b>Public</b></div></div>
+      <div class="thumbs">
+        <div class="th"><div class="kh"><b>Thumbnail A</b></div><canvas id="k_tc0" width="1280" height="720"></canvas><label for="k_tt0">Text on the image</label><input id="k_tt0"><div class="kh"><span class="mute">Image prompt for Flow</span><button class="sm" type="button" data-kcopy="k_tp0">Copy prompt</button></div><div class="sprompt" id="k_tp0"></div><div class="tbtn"><button class="sm" type="button" data-thumb="pick:0">Choose image</button><button class="sm" type="button" data-thumb="gem:0">Make with Gemini</button><button class="go" type="button" data-thumb="dl:0">Download PNG</button></div><input type="file" id="k_tf0" accept="image/*" hidden></div>
+        <div class="th"><div class="kh"><b>Thumbnail B</b></div><canvas id="k_tc1" width="1280" height="720"></canvas><label for="k_tt1">Text on the image</label><input id="k_tt1"><div class="kh"><span class="mute">Image prompt for Flow</span><button class="sm" type="button" data-kcopy="k_tp1">Copy prompt</button></div><div class="sprompt" id="k_tp1"></div><div class="tbtn"><button class="sm" type="button" data-thumb="pick:1">Choose image</button><button class="sm" type="button" data-thumb="gem:1">Make with Gemini</button><button class="go" type="button" data-thumb="dl:1">Download PNG</button></div><input type="file" id="k_tf1" accept="image/*" hidden></div>
+      </div>
+      <p class="mute" style="margin:8px 0 0">Use both thumbnails in YouTube's "Test & compare" so YouTube picks the winner.</p>
+    </div>
     <div class="res">
       <div class="card"><h3 style="font-size:16px">Titles</h3><ul id="st_titles"></ul></div>
       <div class="card"><h3 style="font-size:16px">Hooks (first line)</h3><ul id="st_hooks"></ul></div>
@@ -224,6 +234,10 @@ textarea#kw{width:100%;min-height:110px;resize:vertical}
 .filters input,.filters select{width:100%}
 .chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--ink);margin:0}
 .chk input{width:auto}
+.kit .kf{margin-top:12px}.kh{display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap}.kh .sm,.kh button{margin-left:auto}.kh span{font-size:12px}.kh .warn{color:var(--warn);font-size:12px}
+.kit input,.kit textarea{width:100%;font:14px/1.45 inherit}.tpick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tpick button{font-size:12px}
+.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.th canvas{width:100%;aspect-ratio:16/9;border-radius:10px;display:block;margin-bottom:6px;background:#111827}.th label{font-size:12px;color:var(--mute)}.tbtn{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+@media(max-width:900px){.thumbs{grid-template-columns:1fr}}
 .snd{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}.snd .chk{font-size:13px}.snd input[type=range]{width:100%;padding:0}.snd audio{width:100%;height:34px}.snd label:not(.chk){font-size:12px;color:var(--mute);margin:0}
 .tablebox{background:#fff;border:1px solid var(--line);border-radius:16px;max-height:76vh;overflow:auto}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -890,6 +904,6 @@ if (!store.get('key', '')) go('settings');
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="studio.js?v=6"></script>
+<script src="studio.js?v=7"></script>
 </body>
 </html>

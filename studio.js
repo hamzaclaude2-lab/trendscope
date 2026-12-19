@@ -164,7 +164,7 @@ ${p.rules}
 ${refNotes ? 'REFERENCE VIDEO ANALYSIS (copy its structure, pacing and hook mechanics, never its words):\n' + refNotes + '\n' : ''}
 VISUAL STYLE for every image (repeat these style words inside every image prompt so all images match): ${$('st_look').value}
 
-SOUND DESIGN: for each scene pick "sfx" from: none, whoosh, impact, boom, riser, rumble, water, wind, heartbeat, tick, cash, glitch, sting. impact or boom on shocking numbers and big moments, riser on the reveal scene (it builds up and lands at the start of that scene), whoosh on chapter changes, ambience (water, wind, rumble) when the scene shows it, heartbeat or sting for fear, tick for countdowns, cash for money, glitch for tech. About 1 scene in 3 gets one; never the same effect twice in a row; "none" for the rest. Also pick one "music_mood" for the whole video from: dark_tension, epic_sad, mystery, horror, upbeat, calm_warm.
+SOUND DESIGN: for each scene pick "sfx" from: none, whoosh, impact, boom, riser, rumble, water, wind, heartbeat, tick, cash, glitch, sting. impact or boom on shocking numbers and big moments, riser on the reveal scene (it builds up and lands at the start of that scene), whoosh on chapter changes, ambience (water, wind, rumble) when the scene shows it, heartbeat or sting for fear, tick for countdowns, cash for money, glitch for tech. About 1 scene in 3 gets one; never the same effect twice in a row; "none" for the rest. Also pick one "music_mood" for the whole video from: dark_tension, epic_sad, mystery, horror, upbeat, calm_warm, and one "caption_style" from: doc (documentary subtitle line), pop (big words, shorts style), karaoke (highlighted word), box (clean boxed line), horror (slow word reveal). If the reference analysis describes its music, sound effects or captions, match them; otherwise fit the niche and the tone of the script.
 
 IMAGE PROMPT RULES: each prompt describes exactly what the narration of that scene talks about, in one rich sentence of 25-45 words: subject, action, setting, time of day, camera angle, lighting, mood, then the style words. Keep recurring characters identical (same age, clothes, hair) by reusing their description from the "characters" list. No text or letters in images, no logos, no real identifiable faces of real people, no gore.
 
@@ -178,6 +178,7 @@ Return JSON only, with this exact shape:
  "characters": [{"name": "", "look": "fixed visual description"}],
  "sections": [{"title": "chapter title", "first_scene": 1}],
  "music_mood": "one of the moods",
+ "caption_style": "one of the caption styles",
  "scenes": [{"n": 1, "text": "exact narration for this scene", "prompt": "image prompt", "sfx": "none"}],
  "description": "YouTube description: 2 strong lines, then 3-4 lines summary, then sources line if real events, no chapters (added later)",
  "tags": [15 search tags],
@@ -189,7 +190,7 @@ Return JSON only, with this exact shape:
 async function analyzeRef(url){
   const vid = (url.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1];
   if (!vid) return '';
-  const prompt = 'Analyze this YouTube video as a retention expert. In under 250 words give: 1) the exact hook mechanics of the first 15 seconds, 2) the structure as a list of beats with rough timestamps, 3) pacing (sentence length, how often a new question opens), 4) narration tone, 5) visual style of the images, 6) why it got so many views for a small channel. Do not quote more than 10 words.';
+  const prompt = 'Analyze this YouTube video as a retention expert. In under 250 words give: 1) the exact hook mechanics of the first 15 seconds, 2) the structure as a list of beats with rough timestamps, 3) pacing (sentence length, how often a new question opens), 4) narration tone, 5) visual style of the images, 6) why it got so many views for a small channel, 7) music: mood and where it rises or drops, 8) sound effects: which kinds and where, 9) on-screen captions: none, a subtitle line, big words one by one, a highlighted word, or a box. Do not quote more than 10 words.';
   return await gText(prompt, null, false, [{fileData: {fileUri: 'https://www.youtube.com/watch?v=' + vid, mimeType: 'video/*'}}]);
 }
 async function writeAll(){
@@ -233,7 +234,7 @@ async function makeVoice(){
     }
     const pcm = new Int16Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; parts.forEach(p => { pcm.set(p, o); o += p.length; });
     AUDIO = {pcm, rate, sceneTimes: times}; P.sceneTimes = times; P.duration = pcm.length / rate; saveP(); saveAudio();
-    $('st_audio').src = URL.createObjectURL(wav(pcm, rate)); renderTimes(); renderUpload(); step(3);
+    $('st_audio').src = URL.createObjectURL(wav(pcm, rate)); renderTimes(); renderUpload(); renderKit(); step(3);
     MIXBUF = null; setSt('Voice ready: ' + tc(P.duration) + '. Listen, then make the images.', 'g'); maybeAuto();
   } catch (e) { setSt(e.message + ' You can also upload your own voice file below.', 'b'); }
   b.disabled = false;
@@ -440,12 +441,79 @@ async function previewMix(){
   setSt('Mixing voice, music and sound effects…'); try { const m = await renderMix(); const a = $('st_mixAudio'); a.src = URL.createObjectURL(wav2(m)); a.hidden = false; renderTimes(); setSt('Sound ready: music "' + ($('st_music').value === 'file' && MUSIC ? MUSIC.name : MOODS[currentMood()].label) + '", ' + ($('st_sfx').checked ? soundPlan().length + ' sound effects' : 'no sound effects') + '. Press play to listen.', 'g'); } catch (e) { setSt('Sound mix failed: ' + e.message, 'b'); }
 }
 function soundForm(save){
-  const ids = ['st_music', 'st_mvol'], cks = ['st_sfx', 'st_caps', 'st_auto', 'st_autoDl'];
+  const ids = ['st_music', 'st_mvol', 'st_cap'], cks = ['st_sfx', 'st_auto'];
   if (save) { const f = {}; ids.forEach(id => f[id] = $(id).value); cks.forEach(id => f[id] = $(id).checked); S.set('sound', f); return; }
   const f = S.get('sound', null); if (!f) return; ids.forEach(id => { if (f[id] != null) $(id).value = f[id]; }); cks.forEach(id => { if (f[id] != null) $(id).checked = f[id]; });
 }
 function autoReady(){ return AUDIO && P.scenes && P.scenes.every((s, i) => IMAGES[i]); }
 function maybeAuto(){ if ($('st_auto').checked && autoReady() && !$('st_vidBtn').disabled) setTimeout(buildVideo, 600); }
+
+
+// ---------- captions: style follows the niche and the reference ----------
+const CAPS = {
+  doc:     {label: 'Documentary subtitle', n: 7, size: .045, font: '600 #px Manrope, Arial, sans-serif', fill: '#fff', y: .9, shadow: 'rgba(0,0,0,.9)'},
+  pop:     {label: 'Big words (shorts style)', n: 3, size: .085, font: '900 #px Manrope, Arial Black, sans-serif', fill: '#fff', active: '#FFD400', stroke: .016, y: .78, upper: true},
+  karaoke: {label: 'Highlighted word', n: 5, size: .058, font: '800 #px Manrope, Arial, sans-serif', fill: '#fff', stroke: .011, y: .86, box: '#ff3b30'},
+  box:     {label: 'Clean box', n: 6, size: .048, font: '700 #px Manrope, Arial, sans-serif', fill: '#fff', y: .88, bg: 'rgba(0,0,0,.62)'},
+  horror:  {label: 'Slow reveal (horror)', n: 5, size: .05, font: 'italic 600 #px Georgia, serif', fill: '#f2f2f2', y: .88, shadow: 'rgba(170,0,0,.95)', reveal: true}
+};
+const NICHE_CAP = {'Disaster documentary': 'doc', 'Survival story (animated)': 'pop', 'Fraud explained': 'karaoke', 'Money explained': 'box', 'Folklore & horror': 'horror', 'Custom': 'box'};
+function currentCap(){ const v = $('st_cap').value; if (v === 'off' || CAPS[v]) return v; return CAPS[P.caption_style] ? P.caption_style : NICHE_CAP[P.niche] || 'box'; }
+function drawCaption(g, W, H, style, txt, t, s){
+  const C = CAPS[style]; if (!C) return;
+  const words = txt.split(/\s+/).filter(Boolean); if (!words.length) return;
+  const len = Math.max(.3, s.end - s.start), tot = words.reduce((a, w) => a + w.length + 1, 0), pos = Math.max(0, (t - s.start) / len) * tot;
+  let acc = 0, k = words.length - 1; for (let i = 0; i < words.length; i++) { acc += words[i].length + 1; if (pos < acc) { k = i; break; } }
+  const from = Math.floor(k / C.n) * C.n, grp = words.slice(from, from + C.n).map(w => C.upper ? w.toUpperCase() : w), act = k - from;
+  let fs = Math.round(H * C.size); g.font = C.font.replace('#', fs);
+  const sp = () => g.measureText(' ').width; let ws = grp.map(w => g.measureText(w).width), total = ws.reduce((a, b) => a + b, 0) + sp() * (grp.length - 1);
+  if (total > W * .9) { fs = Math.floor(fs * W * .9 / total); g.font = C.font.replace('#', fs); ws = grp.map(w => g.measureText(w).width); total = ws.reduce((a, b) => a + b, 0) + sp() * (grp.length - 1); }
+  const y = H * C.y, pad = fs * .35; let x = (W - total) / 2; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  if (C.bg) { g.fillStyle = C.bg; g.beginPath(); g.roundRect ? g.roundRect(x - pad * 1.4, y - fs * .75, total + pad * 2.8, fs * 1.5, fs * .3) : g.rect(x - pad * 1.4, y - fs * .75, total + pad * 2.8, fs * 1.5); g.fill(); }
+  grp.forEach((w, i) => {
+    if (C.reveal && i > act) { x += ws[i] + sp(); return; }
+    if (C.box && i === act) { g.fillStyle = C.box; g.beginPath(); g.roundRect ? g.roundRect(x - pad * .6, y - fs * .7, ws[i] + pad * 1.2, fs * 1.4, fs * .22) : g.rect(x - pad * .6, y - fs * .7, ws[i] + pad * 1.2, fs * 1.4); g.fill(); }
+    if (C.shadow) { g.shadowColor = C.shadow; g.shadowBlur = fs * .45; }
+    if (C.stroke) { g.lineWidth = H * C.stroke; g.strokeStyle = 'rgba(0,0,0,.92)'; g.strokeText(w, x, y); }
+    g.fillStyle = C.active && i === act ? C.active : C.fill; g.fillText(w, x, y); g.shadowBlur = 0; g.shadowColor = 'transparent';
+    x += ws[i] + sp();
+  });
+}
+
+// ---------- publish kit: title, description, tags, 2 thumbnails ----------
+const THUMB_LOOK = {'Disaster documentary': {fill: '#FFD400', stroke: '#000'}, 'Survival story (animated)': {fill: '#fff', stroke: '#1b2a4a'}, 'Fraud explained': {fill: '#FFD400', stroke: '#000'}, 'Money explained': {fill: '#fff', stroke: '#0b3d2e'}, 'Folklore & horror': {fill: '#fff', stroke: '#5a0000'}, 'Custom': {fill: '#fff', stroke: '#000'}};
+let THUMBS = [null, null];
+function kitDesc(){ const ch = chaptersText(); return (P.description || '') + (ch ? '\n\nChapters\n' + ch : '') + ((P.hashtags || []).length ? '\n\n' + P.hashtags.join(' ') : ''); }
+function kitTags(){ const out = []; let n = 0; for (const t of (P.tags || []).map(x => String(x).replace(/[<>,]/g, '').trim()).filter(Boolean)) { if (n + t.length + 1 > 480) break; out.push(t); n += t.length + 1; } return out.join(', '); }
+function renderKit(){
+  if (!P.titles) return; P.kit = P.kit || {};
+  $('k_title').value = P.kit.title || P.best_title || P.titles[0]; $('k_desc').value = P.kit.desc || kitDesc(); $('k_tags').value = P.kit.tags || kitTags();
+  $('k_tpick').innerHTML = P.titles.map(t => '<button class="sm" type="button" data-tpick="' + esc(t) + '">' + esc(t) + '</button>').join('');
+  [0, 1].forEach(i => { $('k_tt' + i).value = P.kit['tt' + i] ?? (P.thumbnail_text || [])[i] ?? ''; $('k_tp' + i).textContent = (P.thumbnail_prompts || [])[i] || ''; drawThumb(i); });
+  kitCounts();
+}
+function kitCounts(){ const t = $('k_title').value.length, g = $('k_tags').value.length; $('k_tlen').textContent = t + '/100' + (t > 60 ? ' · may be cut on phones' : ''); $('k_tlen').className = t > 60 ? 'warn' : 'mute'; $('k_glen').textContent = g + '/500'; }
+function kitSave(){ P.kit = {title: $('k_title').value, desc: $('k_desc').value, tags: $('k_tags').value, tt0: $('k_tt0').value, tt1: $('k_tt1').value}; saveP(); kitCounts(); }
+async function drawThumb(i){
+  const cv = $('k_tc' + i), g = cv.getContext('2d'), W = 1280, H = 720, look = THUMB_LOOK[P.niche] || THUMB_LOOK.Custom;
+  g.fillStyle = '#111827'; g.fillRect(0, 0, W, H);
+  if (THUMBS[i]) { const im = await loadImg(THUMBS[i]), c = Math.max(W / im.width, H / im.height); g.drawImage(im, (W - im.width * c) / 2, (H - im.height * c) / 2, im.width * c, im.height * c); }
+  else { g.fillStyle = '#6b7280'; g.font = '600 34px Manrope, Arial'; g.textAlign = 'center'; g.fillText('Drop or choose the image you made in Flow', W / 2, H / 2 + 150); }
+  const txt = ($('k_tt' + i).value || '').toUpperCase().trim(); if (!txt) return;
+  const gr = g.createLinearGradient(0, 0, W * .62, 0); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W * .62, H);
+  const words = txt.split(/\s+/), lines = words.length > 2 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [txt];
+  let fs = 150; g.font = '900 ' + fs + 'px Manrope, Arial Black, sans-serif'; while (Math.max(...lines.map(l => g.measureText(l).width)) > W * .56 && fs > 60) { fs -= 6; g.font = '900 ' + fs + 'px Manrope, Arial Black, sans-serif'; }
+  g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const y0 = H / 2 - (lines.length - 1) * fs * .55;
+  lines.forEach((l, k) => { const y = y0 + k * fs * 1.1; g.lineWidth = fs * .16; g.strokeStyle = look.stroke; g.strokeText(l, 56, y); g.fillStyle = k === lines.length - 1 ? look.fill : '#fff'; g.fillText(l, 56, y); });
+}
+function thumbBlob(i){ return new Promise(r => $('k_tc' + i).toBlob(r, 'image/png')); }
+async function thumbGemini(i){
+  const pr = (P.thumbnail_prompts || [])[i]; if (!pr) return;
+  setSt('Making thumbnail ' + 'AB'[i] + ' with Gemini…'); try { THUMBS[i] = await gImage(pr + '. 16:9 YouTube thumbnail, leave the left third simple for big text.'); await drawThumb(i); setSt('Thumbnail ' + 'AB'[i] + ' ready.', 'g'); } catch (e) { setSt(e.message, 'b'); }
+}
+function copyField(id, btn){ const el = $(id); navigator.clipboard.writeText(el.value ?? el.textContent).then(() => { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1200); }); }
+function dlBlob(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+function fileName(){ return ($('k_title')?.value || P.best_title || 'video').replace(/[^\w\- ]+/g, '').trim().slice(0, 50) || 'video'; }
 
 // ---------- 4. video ----------
 function loadImg(src){ return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
@@ -464,17 +532,12 @@ async function buildVideo(){
     const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
     const rec = new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: W >= 1920 ? 8e6 : 5e6}), chunks = [];
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-    const T = AUDIO.sceneTimes, dur = buf.duration - .3, caps = $('st_caps').checked, fade = .45;
+    const T = AUDIO.sceneTimes, dur = buf.duration - .3, cap = currentCap(), fade = .45;
     const draw = (i, t, alpha) => {
       const im = imgs[i], s = T[i], len = Math.max(.5, s.end - s.start), p = Math.min(1, Math.max(0, (t - s.start) / len)), dir = i % 4;
       const z = dir % 2 ? 1.12 - .1 * p : 1.02 + .1 * p, cover = Math.max(W / im.width, H / im.height) * z, w = im.width * cover, h = im.height * cover;
       const px = (dir === 2 ? -1 : dir === 3 ? 1 : 0) * (w - W) * .35 * (p - .5), py = (dir < 2 ? (h - H) * .2 * (p - .5) : 0);
       g.globalAlpha = alpha; g.drawImage(im, (W - w) / 2 + px, (H - h) / 2 + py, w, h); g.globalAlpha = 1;
-    };
-    const caption = (txt, t, s) => {
-      const words = txt.split(/\s+/), k = Math.min(words.length - 1, Math.floor((t - s.start) / Math.max(.3, (s.end - s.start)) * words.length)), from = Math.floor(k / 6) * 6, line = words.slice(from, from + 6).join(' ');
-      g.font = '800 ' + Math.round(H * .055) + 'px Manrope, Arial, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round';
-      g.lineWidth = H * .012; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(line, W / 2, H * .9); g.fillStyle = '#fff'; g.fillText(line, W / 2, H * .9);
     };
     rec.start(1000); const t0 = ac.currentTime + .15; src.start(t0);
     setSt('Recording the video in real time (' + tc(dur) + '). Keep this tab open and visible until it ends.');
@@ -483,7 +546,7 @@ async function buildVideo(){
         const t = ac.currentTime - t0; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
         let i = T.findIndex(s => t < s.end); if (i < 0) i = T.length - 1;
         draw(i, t, 1); if (i + 1 < T.length && T[i].end - t < fade) draw(i + 1, t, 1 - (T[i].end - t) / fade);
-        if (caps && t >= 0) caption(P.scenes[i].text, t, T[i]);
+        if (cap !== 'off' && t >= 0) drawCaption(g, W, H, cap, P.scenes[i].text, t, T[i]);
         $('st_prog').style.width = Math.min(100, Math.max(0, t / dur * 100)) + '%';
         if (t < dur + .3) requestAnimationFrame(frame); else done();
       };
@@ -492,8 +555,8 @@ async function buildVideo(){
     rec.stop(); await new Promise(r => rec.onstop = r); ac.close();
     const blob = new Blob(chunks, {type: mime.split(';')[0]}), ext = mime.includes('mp4') ? 'mp4' : 'webm';
     P.videoExt = ext; window.__tsVideo = blob; $('st_out').src = URL.createObjectURL(blob); $('st_outbox').hidden = false; step(5);
-    setSt('Video ready (' + ext.toUpperCase() + ', ' + (blob.size / 1e6).toFixed(1) + ' MB). Download it with the upload pack.', 'g');
-    if ($('st_autoDl').checked) { await sleep(500); await exportZip(); }
+    setSt('Video ready (' + ext.toUpperCase() + ', ' + (blob.size / 1e6).toFixed(1) + ' MB). Copy the title, description and tags below, then download the video.', 'g');
+    $('st_dlVid').disabled = false;
   } catch (e) { setSt('Video failed: ' + e.message, 'b'); }
   b.disabled = false;
 }
@@ -508,15 +571,16 @@ function chaptersText(){
 function uploadText(){
   if (!P.titles) return '';
   const ch = chaptersText();
-  return 'TITLE\n' + (P.best_title || P.titles[0]) + '\n\nOTHER TITLES\n' + P.titles.join('\n') + '\n\nDESCRIPTION\n' + (P.description || '') + (ch ? '\n\nChapters\n' + ch : '') + '\n\n' + (P.hashtags || []).join(' ') +
+  return 'TITLE\n' + ($('k_title')?.value || P.best_title || P.titles[0]) + '\n\nOTHER TITLES\n' + P.titles.join('\n') + '\n\nDESCRIPTION\n' + (P.description || '') + (ch ? '\n\nChapters\n' + ch : '') + '\n\n' + (P.hashtags || []).join(' ') +
     '\n\nTAGS\n' + (P.tags || []).join(', ') + '\n\nTHUMBNAIL TEXT\n' + (P.thumbnail_text || []).join(' | ') + '\n\nTHUMBNAIL PROMPTS\n' + (P.thumbnail_prompts || []).join('\n\n') +
     '\n\nSETTINGS\nAudience: not made for kids\nAltered or synthetic content: Yes (AI voice and images)\nPaid promotion: No' + '\n\nFACTS TO DOUBLE-CHECK\n' + (P.facts_to_check || []).map(x => '- ' + x).join('\n');
 }
 function renderUpload(){ $('st_upload').value = uploadText(); }
 async function exportZip(){
   if (!window.JSZip) { setSt('ZIP tool is still loading. Try again in a few seconds.', 'w'); return; }
-  const z = new JSZip(), name = (P.best_title || 'video').replace(/[^\w\- ]+/g, '').trim().slice(0, 50) || 'video';
+  const z = new JSZip(), name = fileName();
   z.file('upload.txt', uploadText());
+  if ($('k_title')) { z.file('title.txt', $('k_title').value); z.file('description.txt', $('k_desc').value); z.file('tags.txt', $('k_tags').value); for (const i of [0, 1]) z.file('thumbnail-' + 'AB'[i] + '.png', await thumbBlob(i)); }
   z.file('script.txt', P.scenes.map(s => s.text).join('\n\n'));
   z.file('scenes.csv', 'scene,start,end,text,image_prompt\n' + P.scenes.map((s, i) => [s.n, P.sceneTimes?.[i]?.start?.toFixed(2) ?? '', P.sceneTimes?.[i]?.end?.toFixed(2) ?? '', s.text, s.prompt].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n'));
   z.file('image-prompts.txt', P.scenes.map(s => String(s.n).padStart(3, '0') + '  ' + s.prompt).join('\n\n'));
@@ -542,7 +606,7 @@ function renderP(){
   $('st_chars').innerHTML = (P.characters || []).map(c => '<li><b>' + esc(c.name) + ':</b> ' + esc(c.look) + '</li>').join('') || '<li class="mute">No recurring characters.</li>';
   $('st_scenes').innerHTML = P.scenes.map((s, i) => '<div class="scene" data-i="' + i + '"><div class="simg">' + (IMAGES[i] ? '<img src="' + IMAGES[i] + '" alt="">' : '<span>' + String(i + 1).padStart(3, '0') + '</span>') + '</div><div><div class="stime mute"></div><p>' + esc(s.text) + '</p><div class="sprompt">' + esc(s.prompt) + '</div><button class="sm" type="button" data-copy="' + i + '">Copy prompt</button></div></div>').join('');
   $('st_vp').value = 'Voice: ' + P.voice + '\nStyle: ' + P.vstyle + '\n\n' + P.scenes.map(s => s.text).join(' ');
-  renderTimes(); renderUpload();
+  renderTimes(); renderUpload(); renderKit();
 }
 function renderTimes(){ if (!P.sceneTimes) return; const fx = {}; if (AUDIO && $('st_sfx')?.checked) try { soundPlan().forEach(p => fx[p.i] = p.fx); } catch (e) {} document.querySelectorAll('#st_scenes .scene').forEach((el, i) => { const t = P.sceneTimes[i]; if (t) el.querySelector('.stime').textContent = 'Scene ' + (i + 1) + ' · ' + tc(t.start) + ' – ' + tc(t.end) + (fx[i] ? ' · sound: ' + fx[i] : ''); }); }
 
@@ -579,11 +643,19 @@ function init(){
   $('st_vidBtn').addEventListener('click', buildVideo);
   $('st_music').innerHTML = '<option value="auto">Auto (fits the video)</option>' + Object.entries(MOODS).map(([k, m]) => '<option value="' + k + '">' + m.label + '</option>').join('') + '<option value="file">My own music file…</option><option value="off">No music</option>';
   soundForm(false);
-  ['st_music', 'st_mvol', 'st_sfx', 'st_caps', 'st_auto', 'st_autoDl'].forEach(id => $(id).addEventListener('change', () => { soundForm(true); MIXBUF = null; renderTimes(); }));
+  ['st_music', 'st_mvol', 'st_cap', 'st_sfx', 'st_auto'].forEach(id => $(id).addEventListener('change', () => { soundForm(true); MIXBUF = null; renderTimes(); }));
   $('st_music').addEventListener('change', () => { if ($('st_music').value === 'file' && !MUSIC) $('st_musicFile').click(); });
   $('st_musicFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; MUSIC = {name: f.name, data: await f.arrayBuffer()}; idb.set('music', MUSIC); $('st_music').value = 'file'; soundForm(true); setSt('Music file ready: ' + f.name + '. It loops under the voice and gets quieter when the narrator speaks.', 'g'); });
   idb.get('music').then(m => { if (m && m.data) MUSIC = m; }).catch(() => {});
   $('st_mixBtn').addEventListener('click', previewMix);
+  $('st_cap').innerHTML = '<option value="auto">Auto (fits niche + reference)</option>' + Object.entries(CAPS).map(([k, c]) => '<option value="' + k + '">' + c.label + '</option>').join('') + '<option value="off">No captions</option>';
+  soundForm(false);
+  $('st_dlVid').addEventListener('click', () => window.__tsVideo && dlBlob(window.__tsVideo, fileName() + '.' + (P.videoExt || 'mp4')));
+  document.addEventListener('click', e => { const c = e.target.closest('[data-kcopy]'); if (c) copyField(c.dataset.kcopy, c); const tp = e.target.closest('[data-tpick]'); if (tp) { $('k_title').value = tp.dataset.tpick; kitSave(); }
+    const th = e.target.closest('[data-thumb]'); if (th) { const [act, i] = th.dataset.thumb.split(':'); if (act === 'pick') $('k_tf' + i).click(); if (act === 'gem') thumbGemini(+i); if (act === 'dl') thumbBlob(+i).then(b => dlBlob(b, fileName() + '-thumbnail-' + 'AB'[i] + '.png')); } });
+  ['k_title', 'k_desc', 'k_tags'].forEach(id => $(id).addEventListener('input', kitSave));
+  [0, 1].forEach(i => { $('k_tt' + i).addEventListener('input', () => { kitSave(); drawThumb(i); }); $('k_tf' + i).addEventListener('change', e => { const f = e.target.files[0]; if (f) { THUMBS[i] = URL.createObjectURL(f); drawThumb(i); } });
+    const cv = $('k_tc' + i); cv.addEventListener('dragover', e => e.preventDefault()); cv.addEventListener('drop', e => { e.preventDefault(); const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type)); if (f) { THUMBS[i] = URL.createObjectURL(f); drawThumb(i); } }); });
   $('st_zip').addEventListener('click', exportZip);
   $('st_copyAll').addEventListener('click', async e => { try { await navigator.clipboard.writeText(P.scenes.map(s => String(s.n).padStart(3, '0') + '  ' + s.prompt).join('\n\n')); e.target.textContent = 'Copied'; } catch (x) { e.target.textContent = 'Copy failed'; } });
   $('st_scenes').addEventListener('click', async e => { const i = e.target.dataset.copy; if (i == null) return; try { await navigator.clipboard.writeText(P.scenes[+i].prompt); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy prompt', 1200); } catch (x) {} });
