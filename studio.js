@@ -57,7 +57,7 @@ async function gfetch(path, body, tries = 3){
     const j = await r.json().catch(() => ({}));
     if (r.ok) return j;
     const msg = j.error?.message || ('Gemini error ' + r.status);
-    if ((r.status === 429 || r.status >= 500) && t < tries - 1) { await sleep(4000 * (t + 1)); continue; }
+    if ((r.status === 429 || r.status >= 500) && t < tries - 1) { await sleep(5000 * (t + 1)); continue; }
     if (r.status === 429) throw new Error('Gemini limit reached for now (free tier limits). Wait a minute, or use the manual way for this step. Details: ' + msg);
     throw new Error(msg);
   }
@@ -77,7 +77,7 @@ async function loadModels(){
 function fillModelSelects(){
   const m = MODELS || {text: [], tts: [], image: []}, cur = S.get('gpick', {});
   const best = (list, prefs) => { for (const p of prefs) { const f = list.find(n => p.test(n)); if (f) return f; } return list[0] || ''; };
-  const def = {text: best(m.text, [/flash(?!-lite)/i, /pro/i]), tts: best(m.tts, [/flash.*tts/i, /tts/i]), image: best(m.image, [/flash.*image/i, /image/i])};
+  const def = {text: best(m.text, [/gemini-3\.[5-9]-flash$/i, /flash-latest/i, /flash(?!-lite)/i, /pro/i]), tts: best(m.tts, [/flash.*tts/i, /tts/i]), image: best(m.image, [/flash.*image/i, /image/i])};
   for (const k of ['text', 'tts', 'image']) {
     const el = $('gm_' + k); if (!el) continue;
     el.innerHTML = (m[k].length ? m[k] : ['(press Test key)']).map(n => '<option value="' + esc(n) + '">' + esc(n.replace('models/', '')) + '</option>').join('');
@@ -88,7 +88,14 @@ const model = k => { const v = $('gm_' + k)?.value; if (!v || v.startsWith('('))
 async function gText(prompt, sys, json = true, parts){
   const body = {contents: [{role: 'user', parts: [...(parts || []), {text: prompt}]}], generationConfig: {temperature: .9, ...(json ? {responseMimeType: 'application/json'} : {})}};
   if (sys) body.systemInstruction = {parts: [{text: sys}]};
-  const j = await gfetch(model('text') + ':generateContent', body);
+  // try the chosen model, then other text models if Google says it is overloaded or unavailable
+  const first = model('text'), others = (MODELS?.text || []).filter(n => n !== first && /flash/i.test(n) && !/lite/i.test(n)).slice(0, 3);
+  let j, lastErr;
+  for (const m of [first, ...others]) {
+    try { j = await gfetch(m + ':generateContent', body); if (m !== first) setSt('Main model busy, used ' + m.replace('models/', '') + ' instead.', 'w'); break; }
+    catch (e) { lastErr = e; if (!/demand|overloaded|unavailable|no longer available|503|500|not found|not supported/i.test(e.message)) throw e; }
+  }
+  if (!j) throw lastErr;
   const txt = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
   if (!json) return txt;
   try { return JSON.parse(txt.replace(/^```json\s*|```\s*$/g, '')); } catch (e) { throw new Error('Gemini returned an answer that is not valid JSON. Press the button again.'); }
@@ -247,7 +254,9 @@ async function makeImages(onlyMissing){
     if (onlyMissing && IMAGES[i]) continue;
     setSt('Making image ' + (i+1) + '/' + P.scenes.length + '…');
     try { IMAGES[i] = await gImage(P.scenes[i].prompt + '. 16:9 frame.'); paintThumb(i); }
-    catch (e) { fails++; if (/limit|quota|billing|429|not available|not supported/i.test(e.message)) { setSt('Image generation stopped at ' + (i+1) + ': ' + e.message + ' Use the manual way (copy prompts into Flow, then upload the images).', 'b'); b.disabled = false; return; } }
+    catch (e) { fails++; if (/limit|quota|billing|429|not available|not supported/i.test(e.message)) {
+      const noFree = /limit: 0|billing/i.test(e.message);
+      setSt(noFree ? 'Google gives no free image quota on this key: images through the API need billing turned on in AI Studio (about $0.04 per image). Free way: press "Copy all prompts", make the images in Flow, save them as 001, 002… and upload them here.' : 'Image limit reached at image ' + (i+1) + '. Wait a minute and press "Retry missing", or use the Flow way.', 'b'); b.disabled = false; return; } }
   }
   b.disabled = false; step(4);
   setSt(fails ? fails + ' image(s) failed. Press "Retry missing" or upload them by hand.' : 'All images ready. Build the video.', fails ? 'w' : 'g');
