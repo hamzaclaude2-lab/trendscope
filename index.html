@@ -497,7 +497,7 @@ function kwReport(kw, r, o, cached){
 
 // ---------- themes ----------
 const STOP = new Set(('the a an of in on to for and or but i my me you your we our us is was are be been with at by from this that these it its how why what who when where which as vs '+
- 'full story part explained ep episode video new best top most ever really just day days year years one two three 1 2 3 4 5 10 100 30 i\'m it\'s don\'t can will would could should into out up down over after before he she they them his her their shorts').split(' '));
+ 'full story part explained ep episode video new best top most ever really just day days year years one two three 1 2 3 4 5 10 100 30 i\'m it\'s don\'t can will would could should into out up down over after before he she they them his her their shorts did does done why happened happens happen make made get got will was were has have had need know see look watch inside real true secret secrets every first last time times people world things thing way life').split(' '));
 function words(t){ return t.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)); }
 function computeThemes(src, max = 18, ignore = []){
   const ig = new Set(ignore.flatMap(words)), g = new Map();
@@ -657,8 +657,8 @@ async function findIdeas(niche){
     const want = +$('nIdeas').value, angles = [];
     const overlap = (a, b) => { const A = new Set(a.split(' ')), B = b.split(' '); return B.filter(w => A.has(w)).length / Math.min(A.size, B.length); };
     const add = x => { if (angles.length < want && x.k && !angles.some(a => overlap(a.k, x.k) >= .5)) angles.push(x); };
-    computeThemes(br, 20, [niche]).filter(t => t.k.includes(' ') || t.nCh >= 3).forEach(t => add({k: t.k, from: 'theme', nCh: t.nCh, best: t.best[0]}));
-    [...br].sort((a, b) => b.score - a.score).forEach(r => add({k: words(r.title).slice(0, 4).join(' '), from: 'video', nCh: 1, best: r}));
+    computeThemes(br, 20, [niche]).filter(t => t.k.includes(' ')).forEach(t => add({k: t.k, from: 'theme', nCh: t.nCh, best: t.best[0]}));
+    [...br].sort((a, b) => b.score - a.score).forEach(r => { const w = words(r.title).slice(0, 4); if (w.length >= 2) add({k: w.join(' '), from: 'video', nCh: 1, best: r}); });
     flow(4); const ideas = [];
     for (let i = 0; i < angles.length; i++) {
       setStatus('Verifying angle ' + (i+1) + '/' + angles.length + ': "' + angles[i].k + '"…', '', 'istatus');
