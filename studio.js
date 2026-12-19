@@ -158,13 +158,13 @@ IDEA / ANGLE: ${$('st_idea').value.trim()}
 TARGET LENGTH: about ${mins} minutes = about ${words} spoken words.
 SCENES: split the narration into about ${nScenes} scenes of about ${sec} seconds each (about ${Math.round(sec * 2.5)} spoken words per scene). One image per scene.
 
-NICHE PLAYBOOK (follow it):
+${$('st_channel').value.trim() ? 'CHANNEL NAME: ' + $('st_channel').value.trim() + '. Add ONE short, natural subscribe line that names the channel, once, around 60-75% of the video or in the last scene, never in the first 30 seconds. Put its scene number in "subscribe_scene".\n' : ''}${$('st_notes').value.trim() ? 'CREATOR NOTES (follow these first; when they conflict with the playbook, the notes win: music, sound effects, captions, tone, what to say or avoid):\n' + $('st_notes').value.trim() + '\n\n' : ''}NICHE PLAYBOOK (follow it):
 ${p.rules}
 
 ${refNotes ? 'REFERENCE VIDEO ANALYSIS (copy its structure, pacing and hook mechanics, never its words):\n' + refNotes + '\n' : ''}
 VISUAL STYLE for every image (repeat these style words inside every image prompt so all images match): ${$('st_look').value}
 
-SOUND DESIGN: for each scene pick "sfx" from: none, whoosh, impact, boom, riser, rumble, water, wind, heartbeat, tick, cash, glitch, sting. impact or boom on shocking numbers and big moments, riser on the reveal scene (it builds up and lands at the start of that scene), whoosh on chapter changes, ambience (water, wind, rumble) when the scene shows it, heartbeat or sting for fear, tick for countdowns, cash for money, glitch for tech. About 1 scene in 3 gets one; never the same effect twice in a row; "none" for the rest. Also pick one "music_mood" for the whole video from: dark_tension, epic_sad, mystery, horror, upbeat, calm_warm, and one "caption_style" from: doc (documentary subtitle line), pop (big words, shorts style), karaoke (highlighted word), box (clean boxed line), horror (slow word reveal). If the reference analysis describes its music, sound effects or captions, match them; otherwise fit the niche and the tone of the script.
+SOUND DESIGN: for each scene pick "sfx" from: none, whoosh, impact, boom, riser, rumble, water, wind, heartbeat, tick, cash, glitch, sting. impact or boom on shocking numbers and big moments, riser on the reveal scene (it builds up and lands at the start of that scene), whoosh on chapter changes, ambience (water, wind, rumble) when the scene shows it, heartbeat or sting for fear, tick for countdowns, cash for money, glitch for tech. About 1 scene in 3 gets one; never the same effect twice in a row; "none" for the rest. Also pick one "music_mood" for the whole video from: dark_tension, epic_sad, mystery, horror, upbeat, calm_warm, and one "caption_style" from: doc (documentary subtitle line), pop (big words, shorts style), karaoke (highlighted word), box (clean boxed line), horror (slow word reveal). If the creator notes ask for a music, sound or caption style, use it. Else, if the reference analysis describes its music, sound effects or captions, match them; otherwise fit the niche and the tone of the script.
 
 IMAGE PROMPT RULES: each prompt describes exactly what the narration of that scene talks about, in one rich sentence of 25-45 words: subject, action, setting, time of day, camera angle, lighting, mood, then the style words. Keep recurring characters identical (same age, clothes, hair) by reusing their description from the "characters" list. No text or letters in images, no logos, no real identifiable faces of real people, no gore.
 
@@ -174,11 +174,12 @@ Return JSON only, with this exact shape:
  "best_title": "the strongest one",
  "hooks": [3 alternative first lines],
  "thumbnail_text": [3 options of 2-4 words],
- "thumbnail_prompts": [2 image prompts for a 16:9 thumbnail: one clear subject, strong contrast, emotion, empty space for text, same style],
+ "thumbnail_prompts": [2 different image prompts for a 16:9 thumbnail: one clear subject on the right two thirds, strong contrast, emotion, the left third simple and dark for big text, same style, no text in the image],
  "characters": [{"name": "", "look": "fixed visual description"}],
  "sections": [{"title": "chapter title", "first_scene": 1}],
  "music_mood": "one of the moods",
  "caption_style": "one of the caption styles",
+ "subscribe_scene": 0,
  "scenes": [{"n": 1, "text": "exact narration for this scene", "prompt": "image prompt", "sfx": "none"}],
  "description": "YouTube description: 2 strong lines, then 3-4 lines summary, then sources line if real events, no chapters (added later)",
  "tags": [15 search tags],
@@ -278,15 +279,16 @@ async function uploadImages(files){
   if (!all.length) return;
   // Files named 001, 002… go straight to that scene.
   const num = f => { const m = f.name.match(/^(\d{1,3})(?!\d)/) || f.name.match(/(?:^|[^\d])(\d{1,3})\.(?:png|jpe?g|webp)$/i); return m ? +m[1] : NaN; };
-  const named = all.filter(f => /^\d{1,3}[^\d]/.test(f.name) && num(f) >= 1 && num(f) <= P.scenes.length), rest = all.filter(f => !named.includes(f));
+  const thumbNamed = all.filter(f => /thumb/i.test(f.name)); thumbNamed.forEach((f, k) => { const i = /(^|[^a-z])b([^a-z]|$)/i.test(f.name.replace(/thumb(nail)?/i, '')) ? 1 : /(^|[^a-z])a([^a-z]|$)/i.test(f.name.replace(/thumb(nail)?/i, '')) ? 0 : k % 2; THUMBS[i] = URL.createObjectURL(f); drawThumb(i); });
+  const named = all.filter(f => !thumbNamed.includes(f) && /^\d{1,3}[^\d]/.test(f.name) && num(f) >= 1 && num(f) <= P.scenes.length), rest = all.filter(f => !named.includes(f) && !thumbNamed.includes(f));
   named.forEach(f => { const idx = num(f) - 1; IMAGES[idx] = URL.createObjectURL(f); paintThumb(idx); });
   if (rest.length) {
     let placed = false;
     if (S.get('gkey', '')) { try { await autoMatch(rest); placed = true; } catch (e) { setSt('Auto-placing failed (' + e.message + '). Placing in download order instead.', 'w'); await sleep(1500); } }
-    if (!placed) rest.sort((a, b) => a.lastModified - b.lastModified).forEach(f => { const idx = freeSlot(); if (idx < 0) return; IMAGES[idx] = URL.createObjectURL(f); paintThumb(idx); });
+    if (!placed) rest.sort((a, b) => a.lastModified - b.lastModified).forEach(f => { const idx = freeSlot(); if (idx >= 0) { IMAGES[idx] = URL.createObjectURL(f); paintThumb(idx); } else { const t = THUMBS[0] ? THUMBS[1] ? -1 : 1 : 0; if (t >= 0) { THUMBS[t] = URL.createObjectURL(f); drawThumb(t); } } });
   }
-  const have = P.scenes.filter((s, i) => IMAGES[i]).length; step(have === P.scenes.length ? 4 : 3);
-  setSt(have + '/' + P.scenes.length + ' images placed. Check the scenes below; to swap one, upload it again named with its number (e.g. 007.png).', have === P.scenes.length ? 'g' : 'w');
+  const have = P.scenes.filter((s, i) => IMAGES[i]).length, th = THUMBS.filter(Boolean).length; step(have === P.scenes.length ? 4 : 3);
+  setSt(have + '/' + P.scenes.length + ' images placed' + (th ? ' + ' + th + ' thumbnail' + (th > 1 ? 's' : '') : '') + '. Check the scenes below; to swap one, upload it again named with its number (e.g. 007.png).', have === P.scenes.length ? 'g' : 'w');
   if (have === P.scenes.length && $('st_auto').checked) { if (AUDIO) { await sleep(1500); maybeAuto(); } else setSt('All ' + have + ' images placed. Make the voice: the video then builds by itself.', 'g'); }
 }
 async function filesFromDrop(dt){
@@ -312,7 +314,7 @@ function sceneBriefs(){
   return ps.map((p, i) => (i + 1) + ': ' + (suf && suf.length > 20 ? p.slice(0, p.length - suf.length) : p).replace(/[,\s]+$/, '').slice(0, 160));
 }
 async function autoMatch(files){
-  const briefs = sceneBriefs().join('\n'), imgs = [];
+  const N = P.scenes.length, tps = (P.thumbnail_prompts || []).slice(0, 2), briefs = sceneBriefs().concat(tps.map((t, k) => (N + k + 1) + ': THUMBNAIL ' + 'AB'[k] + ' (big single subject, empty left side): ' + t.slice(0, 140))).join('\n'), imgs = [];
   for (let i = 0; i < files.length; i++) { setSt('Reading image ' + (i + 1) + '/' + files.length + '…'); imgs.push(await shrink(files[i])); }
   const cands = [];
   for (let b = 0; b < imgs.length; b += 6) {
@@ -321,12 +323,13 @@ async function autoMatch(files){
     const parts = batch.flatMap((x, k) => [{text: 'IMAGE ' + (k + 1) + ':'}, {inlineData: {mimeType: 'image/jpeg', data: x.b64}}]);
     const out = await gText('These are the scenes of a video (number: what the image should show):\n' + briefs + '\n\nFor each of the ' + batch.length + ' images above, in order, give the 3 scene numbers it fits best, best first. Return JSON only: {"matches": [[best, second, third], ...]} with exactly ' + batch.length + ' lists.', null, true, parts);
     const m = out.matches || [];
-    batch.forEach((x, k) => cands.push({url: x.url, c: (m[k] || []).map(Number).filter(n => n >= 1 && n <= P.scenes.length)}));
+    batch.forEach((x, k) => cands.push({url: x.url, c: (m[k] || []).map(Number).filter(n => n >= 1 && n <= N + tps.length)}));
   }
   // give each scene at most one image: first choices first, then second, then third
   const left = [...cands];
-  for (let r = 0; r < 3; r++) for (const x of [...left]) { const n = x.c[r]; if (n && !IMAGES[n - 1]) { IMAGES[n - 1] = x.url; paintThumb(n - 1); left.splice(left.indexOf(x), 1); } }
-  left.forEach(x => { const idx = freeSlot(); if (idx >= 0) { IMAGES[idx] = x.url; paintThumb(idx); } });
+  const put = (n, url) => { if (n > N) { const t = n - N - 1; if (THUMBS[t]) return false; THUMBS[t] = url; drawThumb(t); return true; } if (IMAGES[n - 1]) return false; IMAGES[n - 1] = url; paintThumb(n - 1); return true; };
+  for (let r = 0; r < 3; r++) for (const x of [...left]) { const n = x.c[r]; if (n && put(n, x.url)) left.splice(left.indexOf(x), 1); }
+  left.forEach(x => { const idx = freeSlot(); if (idx >= 0) put(idx + 1, x.url); else if (!THUMBS[0]) put(N + 1, x.url); else if (!THUMBS[1]) put(N + 2, x.url); });
 }
 function paintThumb(i){ const el = document.querySelector('#st_scenes [data-i="' + i + '"] .simg'); if (el) el.innerHTML = '<img src="' + IMAGES[i] + '" alt="">'; }
 
@@ -361,6 +364,7 @@ const FX = {
   heartbeat(c, o, t){ for (let k = 0; k < 3; k++) [0, .22].forEach((x, j) => { const tt = t + k * .85 + x, s = osc(c, 'sine', 62, tt, .4); s.frequency.exponentialRampToValueAtTime(38, tt + .18); s.connect(env(c, tt, .005, 0, .2, j ? .55 : .9)).connect(o); }); },
   tick(c, o, t){ for (let k = 0; k < 6; k++) { const tt = t + k * .5; osc(c, 'square', k % 2 ? 1500 : 1900, tt, .05).connect(filt(c, 'highpass', 1200)).connect(env(c, tt, .001, 0, .03, .18)).connect(o); } },
   cash(c, o, t){ noise(c, t, .1).connect(filt(c, 'bandpass', 5000, 2)).connect(env(c, t, .001, 0, .05, .5)).connect(o); [1318, 1975, 2637].forEach(f => osc(c, 'sine', f, t + .08, 1).connect(env(c, t + .08, .003, 0, .8, .14)).connect(o)); },
+  click(c, o, t){ osc(c, 'sine', 1800, t, .08).connect(env(c, t, .001, 0, .05, .35)).connect(o); osc(c, 'sine', 900, t + 1.2, .08).connect(env(c, t + 1.2, .001, 0, .06, .3)).connect(o); },
   glitch(c, o, t){ const r = rng(Math.round(t * 100)); for (let k = 0; k < 9; k++) { const tt = t + k * .055, d = .02 + r() * .04; osc(c, 'square', 200 + r() * 1400, tt, d + .01).connect(env(c, tt, .001, d * .6, .01, .12)).connect(o); } },
   sting(c, o, t){ const lp = filt(c, 'lowpass', 300); lp.frequency.setValueAtTime(300, Math.max(0, t)); lp.frequency.exponentialRampToValueAtTime(3000, t + 1.2); const g = c.createGain(); g.gain.setValueAtTime(0, Math.max(0, t)); g.gain.linearRampToValueAtTime(.16, t + 1.2); g.gain.linearRampToValueAtTime(0, t + 2.8); lp.connect(g).connect(o); [220, 233.1, 311.1, 466.2].forEach(f => osc(c, 'sawtooth', f, t, 3).connect(lp)); }
 };
@@ -424,7 +428,7 @@ async function renderMix(){
     if (mode === 'file' && MUSIC) { const mb = await c.decodeAudioData(MUSIC.data.slice(0)), ms = c.createBufferSource(); ms.buffer = mb; ms.loop = true; const fg = c.createGain(); fg.gain.value = .45; ms.connect(fg).connect(mg); ms.start(0); ms.stop(dur); }
     else musicBed(c, mg, dur, currentMood());
   }
-  if ($('st_sfx').checked) { const sg = c.createGain(); sg.gain.value = .55; sg.connect(comp); soundPlan().forEach(p => FX[p.fx](c, sg, Math.max(.05, p.t), p.len)); }
+  if ($('st_sfx').checked) { const sg = c.createGain(); sg.gain.value = .55; sg.connect(comp); soundPlan().forEach(p => FX[p.fx](c, sg, Math.max(.05, p.t), p.len)); subTimes().forEach(t => FX.click(c, sg, t + .3)); }
   const out = await c.startRendering(); let pk = 0; for (let ch = 0; ch < 2; ch++) { const d = out.getChannelData(ch); for (let i = 0; i < d.length; i += 2) pk = Math.max(pk, Math.abs(d[i])); }
   if (pk > .97) { const k = .97 / pk; for (let ch = 0; ch < 2; ch++) { const d = out.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] *= k; } }
   return MIXBUF = out;
@@ -441,7 +445,7 @@ async function previewMix(){
   setSt('Mixing voice, music and sound effects…'); try { const m = await renderMix(); const a = $('st_mixAudio'); a.src = URL.createObjectURL(wav2(m)); a.hidden = false; renderTimes(); setSt('Sound ready: music "' + ($('st_music').value === 'file' && MUSIC ? MUSIC.name : MOODS[currentMood()].label) + '", ' + ($('st_sfx').checked ? soundPlan().length + ' sound effects' : 'no sound effects') + '. Press play to listen.', 'g'); } catch (e) { setSt('Sound mix failed: ' + e.message, 'b'); }
 }
 function soundForm(save){
-  const ids = ['st_music', 'st_mvol', 'st_cap'], cks = ['st_sfx', 'st_auto'];
+  const ids = ['st_music', 'st_mvol', 'st_cap', 'st_channel'], cks = ['st_sfx', 'st_auto', 'st_subOn'];
   if (save) { const f = {}; ids.forEach(id => f[id] = $(id).value); cks.forEach(id => f[id] = $(id).checked); S.set('sound', f); return; }
   const f = S.get('sound', null); if (!f) return; ids.forEach(id => { if (f[id] != null) $(id).value = f[id]; }); cks.forEach(id => { if (f[id] != null) $(id).checked = f[id]; });
 }
@@ -515,6 +519,23 @@ function copyField(id, btn){ const el = $(id); navigator.clipboard.writeText(el.
 function dlBlob(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
 function fileName(){ return ($('k_title')?.value || P.best_title || 'video').replace(/[^\w\- ]+/g, '').trim().slice(0, 50) || 'video'; }
 
+// ---------- subscribe reminder ----------
+function subTimes(){
+  if (!$('st_subOn').checked || !AUDIO) return []; const T = AUDIO.sceneTimes, dur = AUDIO.pcm.length / AUDIO.rate, n = +P.subscribe_scene;
+  const mid = n >= 1 && n <= T.length && T[n - 1].start > 20 ? T[n - 1].start : dur > 60 ? dur * .65 : -1, out = [];
+  if (mid > 0) out.push(mid); if (dur > 12) out.push(Math.max(mid + 8, dur - 5)); return out.filter(t => t < dur);
+}
+function drawSub(g, W, H, t, times){
+  const name = $('st_channel').value.trim();
+  for (const t0 of times) { const k = t - t0; if (k < 0 || k > 4.2) continue;
+    const a = Math.min(1, k / .35, (4.2 - k) / .35), e = 1 - Math.pow(1 - Math.min(1, k / .35), 3), s = H / 720;
+    const bw = 250 * s, bh = 58 * s, x = W - bw - 34 * s + (1 - e) * 80 * s, y = 34 * s;
+    g.globalAlpha = a; g.fillStyle = k > 1.2 ? '#272727' : '#ff0000'; g.beginPath(); g.roundRect ? g.roundRect(x, y, bw, bh, bh / 2) : g.rect(x, y, bw, bh); g.fill();
+    g.fillStyle = '#fff'; g.font = '800 ' + Math.round(22 * s) + 'px Manrope, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k > 1.2 ? 'SUBSCRIBED ✓' : 'SUBSCRIBE', x + bw / 2, y + bh / 2 + 1);
+    if (name) { g.font = '700 ' + Math.round(18 * s) + 'px Manrope, Arial, sans-serif'; g.lineWidth = 5 * s; g.strokeStyle = 'rgba(0,0,0,.8)'; g.lineJoin = 'round'; g.strokeText(name, x + bw / 2, y + bh + 22 * s); g.fillText(name, x + bw / 2, y + bh + 22 * s); }
+    g.globalAlpha = 1; }
+}
+
 // ---------- 4. video ----------
 function loadImg(src){ return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
 async function buildVideo(){
@@ -532,7 +553,7 @@ async function buildVideo(){
     const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
     const rec = new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: W >= 1920 ? 8e6 : 5e6}), chunks = [];
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-    const T = AUDIO.sceneTimes, dur = buf.duration - .3, cap = currentCap(), fade = .45;
+    const T = AUDIO.sceneTimes, dur = buf.duration - .3, cap = currentCap(), subs = subTimes(), fade = .45;
     const draw = (i, t, alpha) => {
       const im = imgs[i], s = T[i], len = Math.max(.5, s.end - s.start), p = Math.min(1, Math.max(0, (t - s.start) / len)), dir = i % 4;
       const z = dir % 2 ? 1.12 - .1 * p : 1.02 + .1 * p, cover = Math.max(W / im.width, H / im.height) * z, w = im.width * cover, h = im.height * cover;
@@ -546,7 +567,7 @@ async function buildVideo(){
         const t = ac.currentTime - t0; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
         let i = T.findIndex(s => t < s.end); if (i < 0) i = T.length - 1;
         draw(i, t, 1); if (i + 1 < T.length && T[i].end - t < fade) draw(i + 1, t, 1 - (T[i].end - t) / fade);
-        if (cap !== 'off' && t >= 0) drawCaption(g, W, H, cap, P.scenes[i].text, t, T[i]);
+        if (cap !== 'off' && t >= 0) drawCaption(g, W, H, cap, P.scenes[i].text, t, T[i]); if (subs.length) drawSub(g, W, H, t, subs);
         $('st_prog').style.width = Math.min(100, Math.max(0, t / dur * 100)) + '%';
         if (t < dur + .3) requestAnimationFrame(frame); else done();
       };
@@ -623,11 +644,11 @@ function init(){
   $('st_niche').innerHTML = Object.keys(PLAYBOOKS).map(k => '<option>' + esc(k) + '</option>').join('');
   $('st_voice').innerHTML = VOICES.map(v => '<option>' + v + '</option>').join('');
   const last = S.get('studio_form', null);
-  if (last) { ['st_niche','st_idea','st_ref','st_len','st_sec','st_lang','st_voice','st_vstyle','st_look','st_res'].forEach(id => { if (last[id] != null && $(id)) $(id).value = last[id]; }); }
+  if (last) { ['st_niche','st_idea','st_ref','st_len','st_sec','st_lang','st_voice','st_vstyle','st_look','st_res','st_notes'].forEach(id => { if (last[id] != null && $(id)) $(id).value = last[id]; }); }
   else onNiche();
   $('st_niche').addEventListener('change', () => onNiche());
   document.querySelectorAll('#v-studio input, #v-studio select, #v-studio textarea').forEach(el => el.addEventListener('change', () => {
-    const f = {}; ['st_niche','st_idea','st_ref','st_len','st_sec','st_lang','st_voice','st_vstyle','st_look','st_res'].forEach(id => f[id] = $(id).value); S.set('studio_form', f); }));
+    const f = {}; ['st_niche','st_idea','st_ref','st_len','st_sec','st_lang','st_voice','st_vstyle','st_look','st_res','st_notes'].forEach(id => f[id] = $(id).value); S.set('studio_form', f); }));
   $('st_write').addEventListener('click', writeAll);
   $('st_voiceBtn').addEventListener('click', makeVoice);
   $('st_voiceFile').addEventListener('change', e => e.target.files[0] && uploadVoice(e.target.files[0]));
@@ -643,7 +664,7 @@ function init(){
   $('st_vidBtn').addEventListener('click', buildVideo);
   $('st_music').innerHTML = '<option value="auto">Auto (fits the video)</option>' + Object.entries(MOODS).map(([k, m]) => '<option value="' + k + '">' + m.label + '</option>').join('') + '<option value="file">My own music file…</option><option value="off">No music</option>';
   soundForm(false);
-  ['st_music', 'st_mvol', 'st_cap', 'st_sfx', 'st_auto'].forEach(id => $(id).addEventListener('change', () => { soundForm(true); MIXBUF = null; renderTimes(); }));
+  ['st_music', 'st_mvol', 'st_cap', 'st_sfx', 'st_auto', 'st_channel', 'st_subOn'].forEach(id => $(id).addEventListener('change', () => { soundForm(true); MIXBUF = null; renderTimes(); }));
   $('st_music').addEventListener('change', () => { if ($('st_music').value === 'file' && !MUSIC) $('st_musicFile').click(); });
   $('st_musicFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; MUSIC = {name: f.name, data: await f.arrayBuffer()}; idb.set('music', MUSIC); $('st_music').value = 'file'; soundForm(true); setSt('Music file ready: ' + f.name + '. It loops under the voice and gets quieter when the narrator speaks.', 'g'); });
   idb.get('music').then(m => { if (m && m.data) MUSIC = m; }).catch(() => {});
@@ -657,7 +678,7 @@ function init(){
   [0, 1].forEach(i => { $('k_tt' + i).addEventListener('input', () => { kitSave(); drawThumb(i); }); $('k_tf' + i).addEventListener('change', e => { const f = e.target.files[0]; if (f) { THUMBS[i] = URL.createObjectURL(f); drawThumb(i); } });
     const cv = $('k_tc' + i); cv.addEventListener('dragover', e => e.preventDefault()); cv.addEventListener('drop', e => { e.preventDefault(); const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type)); if (f) { THUMBS[i] = URL.createObjectURL(f); drawThumb(i); } }); });
   $('st_zip').addEventListener('click', exportZip);
-  $('st_copyAll').addEventListener('click', async e => { try { await navigator.clipboard.writeText(P.scenes.map(s => String(s.n).padStart(3, '0') + '  ' + s.prompt).join('\n\n')); e.target.textContent = 'Copied'; } catch (x) { e.target.textContent = 'Copy failed'; } });
+  $('st_copyAll').addEventListener('click', async e => { try { await navigator.clipboard.writeText(P.scenes.map(s => String(s.n).padStart(3, '0') + '  ' + s.prompt).concat((P.thumbnail_prompts || []).slice(0, 2).map((t, k) => 'THUMBNAIL ' + 'AB'[k] + '  ' + t + ', 16:9')).join('\n\n')); e.target.textContent = 'Copied'; } catch (x) { e.target.textContent = 'Copy failed'; } });
   $('st_scenes').addEventListener('click', async e => { const i = e.target.dataset.copy; if (i == null) return; try { await navigator.clipboard.writeText(P.scenes[+i].prompt); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy prompt', 1200); } catch (x) {} });
   $('gkSave').addEventListener('click', () => { S.set('gkey', $('gkey').value.trim()); $('gkMsg').innerHTML = '<span class="pill g">Saved</span>'; });
   $('gkTest').addEventListener('click', testGKey);
