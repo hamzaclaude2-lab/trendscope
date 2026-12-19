@@ -548,6 +548,8 @@ async function buildVideo(){
     const [W, H] = $('st_res').value.split('x').map(Number), cv = $('st_canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
     if (document.hidden) { setSt('Come back to this tab: the video starts recording as soon as you see it.', 'w'); await new Promise(r => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); r(); } }; document.addEventListener('visibilitychange', f); }); }
     setSt('Mixing voice, music and sound effects…'); const buf = await renderMix(), ac = new AudioContext();
+    if (ac.state !== 'running') { try { await ac.resume(); } catch (e) {} }
+    if (ac.state !== 'running') { setSt('Click anywhere on this page to start recording the video.', 'w'); await new Promise(r => { const f = async () => { try { await ac.resume(); } catch (e) {} if (ac.state === 'running') { document.removeEventListener('pointerdown', f); r(); } }; document.addEventListener('pointerdown', f); }); }
     const src = ac.createBufferSource(); src.buffer = buf; const dest = ac.createMediaStreamDestination(); src.connect(dest);
     const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
     const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
