@@ -217,7 +217,7 @@ async function writeAll(){
 // ---------- 2. voice ----------
 function chunks(){
   const out = []; let cur = {from: 0, to: -1, words: 0};
-  P.scenes.forEach((s, i) => { const w = s.text.split(/\s+/).length; if (cur.words + w > 90 && cur.to >= cur.from) { out.push(cur); cur = {from: i, to: i - 1, words: 0}; } cur.to = i; cur.words += w; });
+  P.scenes.forEach((s, i) => { const w = s.text.split(/\s+/).length; if (cur.words + w > (P.chunkWords || 90) && cur.to >= cur.from) { out.push(cur); cur = {from: i, to: i - 1, words: 0}; } cur.to = i; cur.words += w; });
   if (cur.to >= cur.from) out.push(cur); return out;
 }
 async function makeVoice(){
@@ -445,7 +445,7 @@ async function previewMix(){
   setSt('Mixing voice, music and sound effects…'); try { const m = await renderMix(); const a = $('st_mixAudio'); a.src = URL.createObjectURL(wav2(m)); a.hidden = false; renderTimes(); setSt('Sound ready: music "' + ($('st_music').value === 'file' && MUSIC ? MUSIC.name : MOODS[currentMood()].label) + '", ' + ($('st_sfx').checked ? soundPlan().length + ' sound effects' : 'no sound effects') + '. Press play to listen.', 'g'); } catch (e) { setSt('Sound mix failed: ' + e.message, 'b'); }
 }
 function soundForm(save){
-  const ids = ['st_music', 'st_mvol', 'st_cap', 'st_channel'], cks = ['st_sfx', 'st_auto', 'st_subOn'];
+  const ids = ['st_music', 'st_mvol', 'st_cap', 'st_channel', 'st_motion'], cks = ['st_sfx', 'st_auto', 'st_subOn'];
   if (save) { const f = {}; ids.forEach(id => f[id] = $(id).value); cks.forEach(id => f[id] = $(id).checked); S.set('sound', f); return; }
   const f = S.get('sound', null); if (!f) return; ids.forEach(id => { if (f[id] != null) $(id).value = f[id]; }); cks.forEach(id => { if (f[id] != null) $(id).checked = f[id]; });
 }
@@ -556,8 +556,8 @@ async function buildVideo(){
     const T = AUDIO.sceneTimes, dur = buf.duration - .3, cap = currentCap(), subs = subTimes(), fade = .45;
     const draw = (i, t, alpha) => {
       const im = imgs[i], s = T[i], len = Math.max(.5, s.end - s.start), p = Math.min(1, Math.max(0, (t - s.start) / len)), dir = i % 4;
-      const z = dir % 2 ? 1.12 - .1 * p : 1.02 + .1 * p, cover = Math.max(W / im.width, H / im.height) * z, w = im.width * cover, h = im.height * cover;
-      const px = (dir === 2 ? -1 : dir === 3 ? 1 : 0) * (w - W) * .35 * (p - .5), py = (dir < 2 ? (h - H) * .2 * (p - .5) : 0);
+      const mo = $('st_motion').value, z = mo === 'none' ? 1 : mo === 'soft' ? 1 + .035 * p : dir % 2 ? 1.12 - .1 * p : 1.02 + .1 * p, cover = Math.max(W / im.width, H / im.height) * z, w = im.width * cover, h = im.height * cover;
+      const px = mo !== 'kb' ? 0 : (dir === 2 ? -1 : dir === 3 ? 1 : 0) * (w - W) * .35 * (p - .5), py = mo !== 'kb' ? 0 : (dir < 2 ? (h - H) * .2 * (p - .5) : 0);
       g.globalAlpha = alpha; g.drawImage(im, (W - w) / 2 + px, (H - h) / 2 + py, w, h); g.globalAlpha = 1;
     };
     rec.start(1000); const t0 = ac.currentTime + .15; src.start(t0);
@@ -640,6 +640,9 @@ async function testGKey(){
 
 // ---------- wiring ----------
 window.tsStudioSeed = d => { seed(d); };
+// Load a ready script (for example a tutorial) without writing it with Gemini: {titles, best_title, scenes:[{text, prompt}], ...}
+window.tsStudioImport = d => { P = {titles: [d.best_title || 'Video'], best_title: d.best_title || 'Video', hooks: [], facts_to_check: [], characters: [], sections: [], tags: [], hashtags: [], thumbnail_text: [], thumbnail_prompts: [], description: '', ...d, scenes: d.scenes.map((x, i) => ({n: i + 1, text: x.text, prompt: x.prompt || '', sfx: x.sfx || 'none'})), niche: d.niche || $('st_niche').value, voice: d.voice || $('st_voice').value, vstyle: d.vstyle || $('st_vstyle').value, look: '', sec: 6, created: Date.now()};
+  if (d.voice) $('st_voice').value = d.voice; if (d.vstyle) $('st_vstyle').value = d.vstyle; saveP(); AUDIO = null; MIXBUF = null; IMAGES = []; THUMBS = [null, null]; idb.del('audio'); renderP(); step(2); setSt('Script loaded: ' + P.scenes.length + ' scenes. Make the voice.', 'g'); };
 function init(){
   $('st_niche').innerHTML = Object.keys(PLAYBOOKS).map(k => '<option>' + esc(k) + '</option>').join('');
   $('st_voice').innerHTML = VOICES.map(v => '<option>' + v + '</option>').join('');
@@ -664,7 +667,7 @@ function init(){
   $('st_vidBtn').addEventListener('click', buildVideo);
   $('st_music').innerHTML = '<option value="auto">Auto (fits the video)</option>' + Object.entries(MOODS).map(([k, m]) => '<option value="' + k + '">' + m.label + '</option>').join('') + '<option value="file">My own music file…</option><option value="off">No music</option>';
   soundForm(false);
-  ['st_music', 'st_mvol', 'st_cap', 'st_sfx', 'st_auto', 'st_channel', 'st_subOn'].forEach(id => $(id).addEventListener('change', () => { soundForm(true); MIXBUF = null; renderTimes(); }));
+  ['st_music', 'st_mvol', 'st_cap', 'st_sfx', 'st_auto', 'st_channel', 'st_subOn', 'st_motion'].forEach(id => $(id).addEventListener('change', () => { soundForm(true); MIXBUF = null; renderTimes(); }));
   $('st_music').addEventListener('change', () => { if ($('st_music').value === 'file' && !MUSIC) $('st_musicFile').click(); });
   $('st_musicFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; MUSIC = {name: f.name, data: await f.arrayBuffer()}; idb.set('music', MUSIC); $('st_music').value = 'file'; soundForm(true); setSt('Music file ready: ' + f.name + '. It loops under the voice and gets quieter when the narrator speaks.', 'g'); });
   idb.get('music').then(m => { if (m && m.data) MUSIC = m; }).catch(() => {});

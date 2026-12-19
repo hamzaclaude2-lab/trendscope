@@ -179,6 +179,7 @@ textarea.out{width:100%;min-height:240px;font:13px/1.5 ui-monospace,Consolas,mon
 <label for="st_mvol">Music volume</label><input type="range" id="st_mvol" min="0" max="50" value="20">
 <label class="chk"><input type="checkbox" id="st_sfx" checked> Sound effects</label>
 <label for="st_cap">Captions</label><select id="st_cap"></select>
+<label for="st_motion">Image motion</label><select id="st_motion"><option value="kb">Zoom and pan</option><option value="soft">Soft zoom</option><option value="none">No motion (screen tutorials)</option></select>
 <label class="chk"><input type="checkbox" id="st_auto" checked> Build by itself when ready</label>
 <button class="sm" id="st_mixBtn" type="button">Listen to the sound</button><audio id="st_mixAudio" controls hidden></audio></div>
 <button class="pri" id="st_vidBtn" type="button">Build video</button><div class="prog"><i id="st_prog"></i></div></div>
@@ -905,6 +906,6 @@ if (!store.get('key', '')) go('settings');
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="studio.js?v=8"></script>
+<script src="studio.js?v=9"></script>
 </body>
 </html>
