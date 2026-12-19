@@ -263,10 +263,14 @@ async function makeImages(onlyMissing){
 }
 function uploadImages(files){
   if (!P.scenes) { setSt('Write the script first.', 'b'); return; }
-  const list = [...files].filter(f => /^image\//.test(f.type)).sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
-  list.forEach(f => { const n = +(f.name.match(/(\d+)/)?.[1]); const i = n >= 1 && n <= P.scenes.length ? n - 1 : IMAGES.findIndex((x, k) => !x && k < P.scenes.length); const idx = i >= 0 ? i : IMAGES.length; IMAGES[idx] = URL.createObjectURL(f); paintThumb(idx); });
+  const all = [...files].filter(f => /^image\//.test(f.type));
+  // Named 001, 002…: use the number. Otherwise (e.g. Flow's own file names): use the order they were downloaded.
+  const num = f => { const m = f.name.match(/^(\d{1,3})(?!\d)/) || f.name.match(/(?:^|[^\d])(\d{1,3})\.(?:png|jpe?g|webp)$/i); return m ? +m[1] : NaN; };
+  const named = all.filter(f => num(f) >= 1 && num(f) <= P.scenes.length), byTime = all.filter(f => !named.includes(f)).sort((a, b) => a.lastModified - b.lastModified);
+  named.forEach(f => { const idx = num(f) - 1; IMAGES[idx] = URL.createObjectURL(f); paintThumb(idx); });
+  byTime.forEach(f => { let idx = IMAGES.findIndex((x, k) => !x && k < P.scenes.length); if (idx < 0) { for (idx = 0; idx < P.scenes.length && IMAGES[idx]; idx++); } if (idx >= P.scenes.length) return; IMAGES[idx] = URL.createObjectURL(f); paintThumb(idx); });
   const have = P.scenes.filter((s, i) => IMAGES[i]).length; step(have === P.scenes.length ? 4 : 3);
-  setSt(have + '/' + P.scenes.length + ' images loaded. Name them 001.png, 002.png… to match the scene numbers.', have === P.scenes.length ? 'g' : 'w');
+  setSt(have + '/' + P.scenes.length + ' images loaded. Files named 001, 002… go to that scene; other names are placed in the order you downloaded them.', have === P.scenes.length ? 'g' : 'w');
 }
 function paintThumb(i){ const el = document.querySelector('#st_scenes [data-i="' + i + '"] .simg'); if (el) el.innerHTML = '<img src="' + IMAGES[i] + '" alt="">'; }
 
