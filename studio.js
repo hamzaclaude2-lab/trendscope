@@ -642,6 +642,19 @@ async function testGKey(){
 
 // ---------- wiring ----------
 window.tsStudioSeed = d => { seed(d); };
+// Files from other tabs (Flow images, etc.) and the finished video to other tabs, with window.postMessage.
+window.addEventListener('message', async e => {
+  const d = e.data; if (!d || d.ts !== 'trendscope') return;
+  const reply = m => { try { e.source && e.source.postMessage(Object.assign({ts: 'trendscope'}, m), '*'); } catch (x) {} };
+  if (d.type === 'ping') return reply({type: 'pong', scenes: (P.scenes || []).length, audio: !!AUDIO});
+  if (d.type === 'images' && Array.isArray(d.files)) {
+    const files = d.files.map((f, i) => new File([f.blob], f.name || ('flow-' + String(i + 1).padStart(3, '0') + '.png'), {type: f.blob.type || 'image/png', lastModified: Date.now() + i}));
+    const b = document.querySelector('aside nav button[data-v=studio]'); if (b) b.click();
+    reply({type: 'ack', n: files.length}); await uploadImages(files); reply({type: 'placed', status: $('st_status').innerText});
+  }
+  if (d.type === 'getVideo') { if (!window.__tsVideo) return reply({type: 'video', error: 'no video yet'}); reply({type: 'video', blob: window.__tsVideo, name: fileName() + '.' + (P.videoExt || 'mp4')}); }
+  if (d.type === 'getThumbs') { const out = []; for (const i of [0, 1]) out.push({blob: await thumbBlob(i), name: fileName() + '-thumbnail-' + 'AB'[i] + '.png'}); reply({type: 'thumbs', files: out}); }
+});
 // Load a ready script (for example a tutorial) without writing it with Gemini: {titles, best_title, scenes:[{text, prompt}], ...}
 window.tsStudioImport = d => { if (d.settings) Object.entries(d.settings).forEach(([id, v]) => { const e = $(id); if (!e) return; if (e.type === 'checkbox') e.checked = !!v; else e.value = v; e.dispatchEvent(new Event('change')); }); P = {titles: [d.best_title || 'Video'], best_title: d.best_title || 'Video', hooks: [], facts_to_check: [], characters: [], sections: [], tags: [], hashtags: [], thumbnail_text: [], thumbnail_prompts: [], description: '', ...d, scenes: d.scenes.map((x, i) => ({n: i + 1, text: x.text, prompt: x.prompt || '', sfx: x.sfx || 'none'})), niche: d.niche || $('st_niche').value, voice: d.voice || $('st_voice').value, vstyle: d.vstyle || $('st_vstyle').value, look: '', sec: 6, created: Date.now()};
   if (d.voice) $('st_voice').value = d.voice; if (d.vstyle) $('st_vstyle').value = d.vstyle; saveP(); AUDIO = null; MIXBUF = null; IMAGES = []; THUMBS = [null, null]; idb.del('audio'); renderP(); step(2); setSt('Script loaded: ' + P.scenes.length + ' scenes. Make the voice.', 'g'); };
